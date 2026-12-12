@@ -159,7 +159,7 @@ function render() {
   $('#board').replaceChildren(...cells);
   $('#arrows').replaceChildren();
   if (spotArrow) arrow(spotArrow);
-  $('#turn').textContent = over ? '' : p.turn === me ? '· your turn' : '· ghost is thinking…';
+  $('#turn').textContent = `${me === 'w' ? 'WHITE' : 'BLACK'} · ${over ? 'GAME OVER' : p.turn === me ? 'YOUR TURN' : 'GHOST THINKING'}`;
   $('#moves').textContent = sans.join(' ');
   $('#hint').disabled = $('#show').disabled = !!over || p.turn !== me;
   renderSpots();
