@@ -9,7 +9,7 @@ const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
-let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = false, audio, spotArrow = null;
+let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = false, audio, spotArrow = null, lastPlayerMove = '';
 const pos = () => hist.at(-1).pos;
 
 function beep(...notes) {
@@ -29,7 +29,15 @@ function confetti() {
     c.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `${Math.random() * 200 - 100}px 105vh`, rotate: `${Math.random() * 900}deg` }], 1400 + Math.random() * 1400).onfinish = () => c.remove();
   }
 }
-const say = t => { const b = $('#bubble'); b.textContent = t; if (!calm) b.animate([{ scale: .6 }, { scale: 1 }], 200); };
+const say = t => { const b = $('#bubble'); if (!b) return; b.textContent = t; if (!calm) b.animate([{ opacity: .65, translate: '0 3px' }, { opacity: 1, translate: '0 0' }], 180); };
+const pieceName = p => ({ p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' })[p.toLowerCase()] || 'piece';
+function playerMoveComment(m, before, after, san) {
+  if (san.endsWith('#')) return say(any(['Checkmate? I need a minute…', 'Wait, that’s mate? You’ve been practicing.', 'Okay, that was actually impressive.']));
+  if (after.inCheck()) return say(any(['Check! All right, let me think.', 'My king is not enjoying this.', 'You found a check. I’m listening.']));
+  if (m.captured) return say(any([`Hey! My ${pieceName(m.captured)}!`, `You took my ${pieceName(m.captured)}? Rude.`, `I was rather attached to that ${pieceName(m.captured)}.`]));
+  if (m.promo) return say('A pawn promotion? That escalated quickly.');
+  if (Math.random() < .28) say(any([`${san}… bold choice.`, `I know that move. ${san}, right?`, `Interesting. I’m not worried. Probably.`, `You’re making me work for this one.`]));
+}
 
 // ---------- library ----------
 const save = () => cache.set('ghosts', library);
@@ -47,14 +55,14 @@ function showLibrary() {
       el('div', { className: 'row' }, el('button', { textContent: '🔄 Update', onclick: () => summon(g.site, g.user) }),
         el('button', { textContent: '🗑 Delete', onclick: () => { if (confirm(`Delete ${g.name}'s ghost?`)) { delete library[g.id]; save(); showLibrary(); } } })));
   });
-  $('#library').replaceChildren(...(cards.length ? cards : [el('p', { textContent: 'Empty. Summon your first ghost above!' })]));
+  $('#library').replaceChildren(...(cards.length ? cards : [el('p', { textContent: 'Your collection is empty. Make your first GhostMate above!' })]));
 }
 async function summon(site, user) {
   const button = $('#form button'); button.disabled = true;
   try {
     const g = await buildGhost(site, user, t => { $('#status').textContent = t; });
     g.record = library[g.id]?.record || g.record;
-    library[g.id] = g; await save(); $('#status').textContent = `${g.name}'s ghost is ready! 👻`; beep(523, 659, 784); showLibrary();
+    library[g.id] = g; await save(); $('#status').textContent = `${g.name}'s GhostMate is ready!`; beep(523, 659, 784); showLibrary();
   } catch (e) { $('#status').textContent = e.message; }
   button.disabled = false;
 }
@@ -74,9 +82,9 @@ const win = score => {
 
 // ---------- game ----------
 function newGame(g, color) {
-  ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1;
-  $('#home').hidden = true; $('#play').hidden = false; $('#share').hidden = true; $('#gname').textContent = `${g.name}'s ghost (${g.rating})`;
-  say(any(['Boo! Ready to lose?', 'I know all your tricks… do you know mine?', "You woke me up. You'll pay for that."]));
+  ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
+  $('#home').hidden = true; $('#play').hidden = false; $('#share').hidden = true; $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
+  say(any([`Hey, it’s me. Let’s see if you know ${g.name} as well as you think.`, 'Ready for a rematch? I’ve been studying.', 'I remember how your games usually go. Surprise me.']));
   next();
 }
 function status() {
@@ -89,7 +97,7 @@ function status() {
 function finish(result) {
   over = result; round++; $('#share').hidden = false;
   ghost.record[{ won: 'w', lost: 'l', draw: 'd' }[result]]++; save();
-  say({ won: 'Noooo! You beat me… 😭', lost: 'Ha! Too easy. Rematch? 😈', draw: "A draw? I'll get you next time. 🤝" }[result]);
+  say({ won: 'You got me this time. I’m absolutely telling your friend. 😅', lost: 'That felt familiar. Want to run it back? 😏', draw: 'A draw? Neither of us gets bragging rights. Rematch? 🤝' }[result]);
   $('#advice').textContent = { won: '🏆 You won!', lost: 'You lost. Press Take back to find the turning point.', draw: 'Draw.' }[result];
   if (result === 'won') { confetti(); beep(523, 659, 784, 1046); } else beep(330, 220);
   render();
@@ -108,7 +116,10 @@ async function next() {
         const r = await think(p, ghostDepth(ghost.rating), 1500);
         if (id !== round || !r) return;
         m = p.fromUci(pickLine(r.lines, ghost.rating, p.turn).pv[0]);
-      } else if (Math.random() < .2) say(any(['My favorite!', 'I always play this.', 'You should know this one by now.']));
+      }
+      if (p.inCheck()) say(any(['Had to get my king out of trouble. Nice try.', 'That check made me think. Here’s my answer.', 'You nearly had me there. Nearly.']));
+      else if (m.captured) say(any([`I’ll take that ${pieceName(m.captured)}, thanks.`, `That ${pieceName(m.captured)} was looking lonely.`, `You left your ${pieceName(m.captured)} open. I noticed.`]));
+      else if (lastPlayerMove && Math.random() < .34) say(any([`After ${lastPlayerMove}, I had to try something.`, `You played ${lastPlayerMove}. Here’s my reply.`, 'I saw what you were setting up.']));
       apply(m); return next();
     }
     if (!$('#coach').checked) return;
@@ -125,7 +136,8 @@ function apply(m) {
   beep(m.captured ? 150 : 240); if (pos().inCheck()) beep(440, 330);
 }
 async function userMove(m) {
-  const before = pos(), was = best;
+  const before = pos(), was = best, san = before.san(m);
+  lastPlayerMove = san;
   apply(m); $('#advice').textContent = ''; next();
   if (!$('#coach').checked || !was || over) return;
   const id = round, after = pos();
@@ -136,7 +148,9 @@ async function userMove(m) {
     setMeter(r.lines[0].score);
     $('#advice').textContent = before.uci(m) === was.pv[0] || loss < 3 ? any(['🌟 Excellent move!', '✅ Perfect. Keep going!', '🔥 Strong!'])
       : loss < 10 ? `👍 Fine. ${name} was a bit better.` : loss < 20 ? `🤔 Careful! ${name} was much better. You can take it back.` : `😱 Blunder! ${name} was the move. Press Take back.`;
-    if (loss >= 20 && id <= round) say('Ooh, thank you for that one! 😏');
+    if (loss >= 20 && id <= round) say(any([`That ${san}?? You just gave me ${name}.`, `I was hoping you’d miss ${name}. Thanks! 😏`, `Oof. ${name} was hanging there the whole time.`]));
+    else if (loss <= -8 && id <= round) say(any([`Wait, ${san} is actually strong. I’m a little worried now.`, `Okay, ${san} caught me off guard.`, `That’s a good move. I may need a better plan.`]));
+    else if (loss < 3 && id <= round && Math.random() < .25) say(any([`You found ${name}. Nicely spotted.`, `I was hoping you’d miss that.`, `Okay, you know your way around a board.`]));
   } catch (e) { $('#advice').textContent = e.message; }
 }
 function setMeter(score) { $('#meter i').style.width = win(score) + '%'; }
@@ -184,7 +198,7 @@ function click(i) {
   const p = pos();
   if (over || p.turn !== me) return;
   const m = selected >= 0 && p.moves().find(x => x.from === selected && x.to === i); // promotes to a queen
-  if (m) return userMove(m);
+  if (m) { playerMoveComment(m, p, p.play(m), p.san(m)); return userMove(m); }
   selected = colorOf(p.board[i]) === me && selected !== i ? i : -1;
   render();
 }
@@ -216,8 +230,8 @@ $('#undo').onclick = () => {
 $('#resign').onclick = () => { if (!over) finish('lost'); };
 $('#rematch').onclick = () => newGame(ghost, me);
 $('#share').onclick = async () => {
-  const text = `${{ won: 'I just beat', lost: 'I just lost to', draw: 'I just drew with' }[over]} your ghost 👻 (${ghost.name}) in ${Math.ceil(sans.length / 2)} moves!`;
-  const data = { title: 'Ghost Friend', text, url: location.origin + location.pathname };
+  const text = `${{ won: 'I just beat', lost: 'I just lost to', draw: 'I just drew with' }[over]} ${ghost.name}'s GhostMate in ${Math.ceil(sans.length / 2)} moves!`;
+  const data = { title: 'GhostMate', text, url: location.origin + location.pathname };
   try {
     if (navigator.share) await navigator.share(data);
     else { await navigator.clipboard.writeText(`${text} ${data.url}`); $('#advice').textContent = 'Copied! Send it to your friend.'; }
@@ -225,3 +239,4 @@ $('#share').onclick = async () => {
 };
 library = await cache.get('ghosts') || {};
 showLibrary();
+
