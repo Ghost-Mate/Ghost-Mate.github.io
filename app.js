@@ -3,14 +3,15 @@ import { pieceSvg } from './lib/pieces.js';
 import { Engine } from './lib/engine.js';
 import { cache } from './lib/cache.js';
 import { book as openings } from './lib/book.js';
+import { replaySans } from './lib/analysis.js';
 import { buildGhost, bookMove, ghostDepth, pickLine, weakSpots } from './ghost.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
-let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisPosition = -1;
-const pos = () => hist[analysisPosition >= 0 ? analysisPosition : hist.length - 1].pos;
+let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisPosition = -1, reviewPositions = null, reviewMoves = null;
+const pos = () => analysisPosition >= 0 && reviewPositions ? reviewPositions[analysisPosition] : hist[hist.length - 1].pos;
 
 function sound(kind = 'move') {
   if (muted) return;
@@ -43,8 +44,8 @@ function avatarNode(g, className = 'profile-avatar') {
   }
   return node;
 }
-const evalCp = score => score?.mate !== undefined ? Math.sign(score.mate) * 10000 : score?.cp || 0;
-const evalLabel = score => score?.mate !== undefined ? `M${Math.abs(score.mate)}` : `${score?.cp > 0 ? '+' : ''}${(score?.cp / 100 || 0).toFixed(1)}`;
+const evalCp = score => score?.mate !== undefined ? Math.sign(score.mate === 0 ? (score.winner === 'w' ? 1 : -1) : score.mate) * 1000 : Math.max(-1000, Math.min(1000, score?.cp || 0));
+const evalLabel = score => score?.mate !== undefined ? `${score.winner === 'w' ? '+' : score.winner === 'b' ? '−' : score.mate > 0 ? '+' : '−'}M${Math.abs(score.mate)}` : `${score?.cp > 0 ? '+' : ''}${(score?.cp / 100 || 0).toFixed(1)}`;
 function moveGrade(loss, matchesBest) {
   if (matchesBest) return ['Best', 'best'];
   if (loss < 15) return ['Excellent', 'excellent'];
@@ -53,48 +54,71 @@ function moveGrade(loss, matchesBest) {
   if (loss < 180) return ['Mistake', 'mistake'];
   return ['Blunder', 'blunder'];
 }
-function addAnalysisRow(index, result) {
-  const before = hist[index]?.pos, storedMove = hist[index + 1]?.last, mover = before?.turn;
-  if (!before || !mover) return el('li', { className: 'analysis-move', textContent: 'Move unavailable in this game record.' });
-  const played = storedMove && before.moves().find(m => before.uci(m) === before.uci(storedMove));
-  const san = sans[index]?.replace(/^\d+\.\s*/, '') || (played ? before.san(played) : 'Unknown move');
-  const nextScore = evalCp(result.after), oldScore = evalCp(result.before), loss = Math.max(0, mover === 'w' ? oldScore - nextScore : nextScore - oldScore);
-  const pv = result.before?.pv?.[0], bestMove = pv && before.fromUci(pv), matched = !!(played && bestMove && before.uci(bestMove) === before.uci(played));
+function addAnalysisRow(index, result, review) {
+  const before = review.positions[index], played = review.moves[index], mover = before.turn;
+  const san = review.notation[index];
+  const beforeScore = result.before?.lines?.[0]?.score || result.before?.score;
+  const afterScore = result.after?.lines?.[0]?.score || result.after?.score;
+  const nextScore = evalCp(afterScore), oldScore = evalCp(beforeScore), loss = Math.max(0, mover === 'w' ? oldScore - nextScore : nextScore - oldScore);
+  const candidates = (result.before?.lines || []).slice(0, 3).map(line => {
+    const move = line.pv?.[0] && before.fromUci(line.pv[0]);
+    return move ? `${before.san(move)} ${evalLabel(line.score)}` : '';
+  }).filter(Boolean);
+  const bestMove = result.before?.lines?.[0]?.pv?.[0] && before.fromUci(result.before.lines[0].pv[0]);
+  const matched = !!(bestMove && before.uci(bestMove) === before.uci(played));
   const [grade, gradeClass] = moveGrade(loss, matched);
   const moveNo = before.full + (mover === 'b' ? '…' : '.');
-  const alternative = bestMove && !matched ? `Best: ${before.san(bestMove)}` : '';
-  return el('li', { className: `analysis-move ${gradeClass}`, dataset: { position: String(index + 1) }, role: 'button', tabIndex: 0, ariaLabel: `Review move ${moveNo} ${san}: ${grade}` },
+  const detail = `Best lines: ${candidates.join(' · ') || 'unavailable'}`;
+  const row = el('li', { className: `analysis-move ${gradeClass}`, role: 'button', tabIndex: 0, ariaLabel: `Review move ${moveNo} ${san}: ${grade}` },
     el('span', { className: 'analysis-number', textContent: moveNo }),
     el('span', { className: 'analysis-san', textContent: san }),
-    el('span', { className: 'analysis-eval', textContent: evalLabel(result.after) }),
+    el('span', { className: 'analysis-eval', textContent: evalLabel(afterScore) }),
     el('span', { className: `analysis-grade ${gradeClass}`, textContent: grade }),
-    el('small', { className: 'analysis-alternative', textContent: alternative }));
+    el('small', { className: 'analysis-loss', textContent: `${(loss / 100).toFixed(2)} pawn loss` }),
+    el('small', { className: 'analysis-alternative', textContent: detail }));
+  row.dataset.position = String(index + 1);
+  return { row, grade, loss, side: mover };
 }
 async function analyseGame() {
   if (analysisTask || !hist?.length) return analysisTask;
   const list = $('#analysis-moves'), status = $('#analysis-status'), summary = $('#analysis-summary');
   const button = $('#analyse'); button.disabled = true; list.replaceChildren(); summary.hidden = true;
-  status.textContent = `Analysing ${sans.length} moves…`;
+  status.textContent = `Preparing review of ${sans.length} moves…`;
   analysisTask = (async () => {
     try {
+      const review = replaySans(sans);
+      reviewPositions = review.positions; reviewMoves = review.moves;
       const evaluations = [];
-      for (let i = 0; i < hist.length; i++) {
-        status.textContent = `Analysing position ${i + 1} of ${hist.length}…`;
-        const r = await think(hist[i].pos, 11, 180);
-        evaluations.push(r?.lines?.[0] || { score: { cp: 0 }, pv: [] });
+      for (let i = 0; i < review.positions.length; i++) {
+        status.textContent = `Analysing position ${i + 1} of ${review.positions.length}…`;
+        const position = review.positions[i];
+        if (!position.moves().length) {
+          const winner = position.turn === 'w' ? 'b' : 'w';
+          evaluations.push({ depth: 0, lines: [{ score: position.inCheck() ? { mate: 0, winner } : { cp: 0 }, pv: [] }] });
+          continue;
+        }
+        const r = await think(position, 11, 240);
+        evaluations.push(r || { depth: 0, lines: [{ score: { cp: 0 }, pv: [] }] });
       }
-      const counts = { Inaccuracy: 0, Mistake: 0, Blunder: 0 };
+      const stats = { w: { moves: 0, loss: 0, Best: 0, Excellent: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 }, b: { moves: 0, loss: 0, Best: 0, Excellent: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 } };
       const rows = [];
-      for (let i = 0; i < hist.length - 1; i++) {
-        const row = addAnalysisRow(i, { before: evaluations[i], after: evaluations[i + 1] });
-        const grade = row.querySelector('.analysis-grade')?.textContent;
-        if (counts[grade] !== undefined) counts[grade]++;
-        rows.push(row);
+      for (let i = 0; i < review.moves.length; i++) {
+        const item = addAnalysisRow(i, { before: evaluations[i], after: evaluations[i + 1] }, review);
+        const side = stats[item.side]; side.moves++; side.loss += item.loss;
+        if (side[item.grade] !== undefined) side[item.grade]++;
+        rows.push(item.row);
       }
       list.replaceChildren(...rows);
+      const opening = review.positions.map(p => openings.get(p.key())).filter(o => o?.name).at(-1);
+      const resultLabel = over === 'draw' ? 'Draw' : `${over === 'won' ? 'You won' : 'You lost'} · playing ${me === 'w' ? 'White' : 'Black'}`;
+      const sideSummary = side => `${side === 'w' ? 'White' : 'Black'}: ${stats[side].moves ? Math.round(stats[side].loss / stats[side].moves) : 0} average centipawn loss · ${stats[side].Best} best · ${stats[side].Excellent} excellent · ${stats[side].Good} good · ${stats[side].Inaccuracy} inaccuracies · ${stats[side].Mistake} mistakes · ${stats[side].Blunder} blunders`;
       summary.hidden = false;
-      summary.textContent = `${counts.Inaccuracy} inaccuracies · ${counts.Mistake} mistakes · ${counts.Blunder} blunders`;
-      status.textContent = 'Analysis complete. Scores are shown from White’s perspective.';
+      summary.replaceChildren(
+        el('b', { textContent: `${resultLabel} · ${review.moves.length} half-moves` }),
+        el('span', { textContent: opening ? `Opening: ${opening.eco} · ${opening.name}` : 'Opening: not identified' }),
+        el('span', { textContent: sideSummary('w') }),
+        el('span', { textContent: sideSummary('b') }));
+      status.textContent = `Analysis complete at depth ${Math.max(...evaluations.map(e => e.depth || 0))}. Select a move to inspect its board position.`;
     } catch (e) {
       status.textContent = `Analysis stopped: ${e.message}`;
     } finally { button.disabled = false; analysisTask = null; }
@@ -164,7 +188,7 @@ const win = score => {
 function newGame(g, color) {
   ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
   $('#home').hidden = true; $('#play').hidden = false; $('#share').hidden = true; $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
-  $('#analyse').hidden = true; $('#analyse').disabled = false; $('#analysis-panel').hidden = true; $('#analysis-moves').replaceChildren(); $('#analysis-status').textContent = 'Reviewing the game with Stockfish.'; analysisTask = null; analysisPosition = -1;
+  $('#analyse').hidden = true; $('#analyse').disabled = false; $('#analysis-panel').hidden = true; $('#analysis-moves').replaceChildren(); $('#analysis-status').textContent = 'Reviewing the game with Stockfish.'; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null;
   const opponentAvatar = avatarNode(g, 'avatar ghost-avatar'); opponentAvatar.id = 'ghost-avatar'; $('#ghost-avatar').replaceWith(opponentAvatar);
   say(any([`Hey, it’s me. Let’s see if you know ${g.name} as well as you think.`, 'Ready for a rematch? I’ve been studying.', 'I remember how your games usually go. Surprise me.']));
   next();
@@ -239,7 +263,7 @@ function setMeter(score) { $('#meter i').style.width = win(score) + '%'; }
 
 // ---------- rendering ----------
 function render() {
-  const p = pos(), last = hist.at(-1).last, targets = selected < 0 ? [] : p.moves().filter(m => m.from === selected).map(m => m.to);
+  const p = pos(), last = analysisPosition >= 0 && reviewMoves ? reviewMoves[analysisPosition - 1] : hist.at(-1).last, targets = selected < 0 ? [] : p.moves().filter(m => m.from === selected).map(m => m.to);
   const cells = [];
   for (let k = 0; k < 64; k++) {
     const i = me === 'w' ? k : 63 - k, piece = p.board[i];
@@ -304,12 +328,12 @@ async function help(full) {
 $('#hint').onclick = () => help(false);
 $('#show').onclick = () => help(true);
 $('#analyse').onclick = () => { $('#analysis-panel').hidden = false; analysisPosition = -1; render(); analyseGame(); };
-$('#close-analysis').onclick = () => { $('#analysis-panel').hidden = true; analysisPosition = -1; render(); };
+$('#close-analysis').onclick = () => { $('#analysis-panel').hidden = true; analysisPosition = -1; reviewPositions = null; reviewMoves = null; render(); };
 $('#analysis-moves').onclick = e => { const row = e.target.closest('[data-position]'); if (!row) return; analysisPosition = +row.dataset.position; render(); $('#analysis-moves').querySelectorAll('.selected-analysis-move').forEach(x => x.classList.remove('selected-analysis-move')); row.classList.add('selected-analysis-move'); };
 $('#analysis-moves').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const row = e.target.closest('[data-position]'); if (row) { e.preventDefault(); row.click(); } } };
 $('#undo').onclick = () => {
   if (hist.length < 2) return;
-  if (over) { ghost.record[{ won: 'w', lost: 'l', draw: 'd' }[over]]--; save(); $('#analyse').hidden = true; $('#analysis-panel').hidden = true; analysisTask = null; analysisPosition = -1; }
+  if (over) { ghost.record[{ won: 'w', lost: 'l', draw: 'd' }[over]]--; save(); $('#analyse').hidden = true; $('#analysis-panel').hidden = true; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null; }
   do { hist.pop(); sans.pop(); } while (hist.length > 1 && pos().turn !== me);
   over = ''; $('#share').hidden = true; $('#advice').textContent = ''; next();
 };
