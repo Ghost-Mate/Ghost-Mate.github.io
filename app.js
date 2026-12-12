@@ -353,11 +353,17 @@ function click(i) {
 function reactLilGhost(mood='curious') {
   for(const pet of [$('#lil-ghost'),$('#analysis-lil-ghost')]){if(!pet)continue;pet.classList.remove('is-happy','is-worried','is-bonk');if(mood==='great'||mood==='best'||mood==='book')pet.classList.add('is-happy');else if(mood==='blunder'||mood==='miss')pet.classList.add('is-worried');}
 }
+function positionLilGhostSpeech(){
+  const pet=$('#lil-ghost'),bubble=$('#lil-ghost-speech');if(!pet||!bubble||bubble.hidden||pet.hidden)return;
+  const r=pet.getBoundingClientRect(),width=Math.min(210,innerWidth-24),height=bubble.offsetHeight||48,gap=8;
+  let left=Math.max(12,Math.min(innerWidth-width-12,r.left+r.width/2-width/2));
+  const menu=$('#lil-ghost-menu');let top=r.top-height-gap;if(menu&&!menu.hidden)top=Math.min(innerHeight-height-8,r.bottom+gap);else if(top<64)top=Math.min(innerHeight-height-8,r.bottom+gap);
+  bubble.style.left=left+'px';bubble.style.top=Math.max(8,top)+'px';
+}
 function speakLilGhost(message) {
-  const pet=$('#lil-ghost'),bubble=$('#lil-ghost-speech');if(!pet||!bubble||document.body.classList.contains('analysis-open'))return;
-  bubble.textContent=message;bubble.hidden=false;const r=pet.getBoundingClientRect(),width=Math.min(210,innerWidth-28);
-  bubble.style.left=Math.max(14,Math.min(innerWidth-width-14,r.right-width))+'px';bubble.style.top=(r.top>84?r.top-56:r.bottom+7)+'px';
-  clearTimeout(speakLilGhost.timer);speakLilGhost.timer=setTimeout(()=>{bubble.hidden=true;},3100);
+  const pet=$('#lil-ghost'),bubble=$('#lil-ghost-speech');if(!pet||!bubble||pet.hidden||document.body.classList.contains('analysis-open'))return;
+  bubble.textContent=message;bubble.hidden=false;requestAnimationFrame(positionLilGhostSpeech);
+  clearTimeout(speakLilGhost.timer);speakLilGhost.timer=setTimeout(()=>{bubble.hidden=true;},3400);
 }
 function lilGhostChat() {
   const item=analysisReview?.moves?.[analysisPosition-1];
@@ -368,34 +374,27 @@ function lilGhostChat() {
   return 'I am Lil Ghost! Make a GhostMate or try the Guess your Elo challenge.';
 }
 function setupLilGhost() {
-  const pet=$('#lil-ghost');if(!pet||pet.dataset.interactive==='true')return;pet.dataset.interactive='true';const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),key='ghostmate-lil-ghost-position';
-  let x=innerWidth-82,y=innerHeight-172,drag=null,lastDragEnd=0,bumpAt=0;
+  const pet=$('#lil-ghost'),menu=$('#lil-ghost-menu'),bubble=$('#lil-ghost-speech');
+  if(!pet||pet.dataset.interactive==='true')return;pet.dataset.interactive='true';
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),key='ghostmate-lil-ghost-position';
+  let x=innerWidth-82,y=innerHeight-172,drag=null,lastDragEnd=0,hopTimer=0,dizzyTimer=0,lastDizzyAt=0,motionStarted=false,motionAsked=false;
   try{const p=JSON.parse(localStorage.getItem(key));if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){x=p.x;y=p.y;}}catch{}
-  let hopTimer=0;
-  const obstacles=()=>[...document.querySelectorAll('.board-frame,#elo-board,button:not(#lil-ghost),a,input,select,[role=button],.ad-slot')].filter(n=>n.getClientRects().length&&!n.closest('[hidden]'));
-  const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
-  const safeTop=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('padding-top'))||0;
-  function place(nx,ny,bump=true){
-    const w=pet.offsetWidth,h=pet.offsetHeight,top=Math.max(66,safeTop()+6);
-    nx=clamp(nx,6,innerWidth-w-6);ny=clamp(ny,top,innerHeight-h-6);
-    const box={left:nx,top:ny,right:nx+w,bottom:ny+h},hit=obstacles().find(n=>overlaps(box,n.getBoundingClientRect()));
-    if(hit){const o=hit.getBoundingClientRect(),opts=[{x:o.left-w-7,y:ny},{x:o.right+7,y:ny},{x:nx,y:o.top-h-7},{x:nx,y:o.bottom+7}].map(p=>({x:clamp(p.x,6,innerWidth-w-6),y:clamp(p.y,top,innerHeight-h-6)}));
-      const clear=opts.filter(p=>!obstacles().some(n=>overlaps({left:p.x,top:p.y,right:p.x+w,bottom:p.y+h},n.getBoundingClientRect())));
-      if(clear.length){clear.sort((a,b)=>(a.x-nx)**2+(a.y-ny)**2-((b.x-nx)**2+(b.y-ny)**2));nx=clear[0].x;ny=clear[0].y;}
-      if(bump&&performance.now()-bumpAt>650){bumpAt=performance.now();pet.classList.add('is-bonk');setTimeout(()=>pet.classList.remove('is-bonk'),650);speakLilGhost('Boop! I bumped the board. I will scoot around so you can keep playing.');}
-    }
-    x=nx;y=ny;pet.style.left=x+'px';pet.style.top=y+'px';pet.style.right='auto';pet.style.bottom='auto';
-  }
-  place(x,y,false);
-  const planHop=(delay=4200+Math.random()*3600)=>{clearTimeout(hopTimer);hopTimer=setTimeout(()=>{if(document.hidden||drag||document.body.classList.contains('analysis-open')){planHop();return;}const w=pet.offsetWidth,h=pet.offsetHeight,top=Math.max(66,safeTop()+6),spots=[];for(let i=0;i<24;i++){const nx=6+Math.random()*Math.max(1,innerWidth-w-12),ny=top+Math.random()*Math.max(1,innerHeight-h-top-12),box={left:nx,top:ny,right:nx+w,bottom:ny+h};if(!obstacles().some(n=>overlaps(box,n.getBoundingClientRect())))spots.push({x:nx,y:ny});}if(spots.length){const target=spots[Math.random()*spots.length|0];pet.classList.add('is-hopping');place(target.x,target.y,false);setTimeout(()=>pet.classList.remove('is-hopping'),850);if(Math.random()<.58)speakLilGhost(any(['I found a new perch!','Boing! I’m keeping an eye on that board.','Your move! I have a tiny theory.','Psst… tap me if you want a hint.','Just checking the other corner.']))}planHop();},delay)};
-  planHop();
-  pet.onpointerdown=e=>{if(e.button!==undefined&&e.button!==0)return;clearTimeout(hopTimer);pet.classList.add('is-dragging');drag={id:e.pointerId,offsetX:e.clientX-x,offsetY:e.clientY-y,startX:e.clientX,startY:e.clientY,moved:false};pet.setPointerCapture(e.pointerId);};
-  pet.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;if(drag.moved)place(e.clientX-drag.offsetX,e.clientY-drag.offsetY);};
+  function place(nx,ny){x=clamp(nx,6,innerWidth-pet.offsetWidth-6);y=clamp(ny,Math.max(66,(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('padding-top'))||0)+6),innerHeight-pet.offsetHeight-6);pet.style.left=x+'px';pet.style.top=y+'px';pet.style.right='auto';pet.style.bottom='auto';positionLilGhostSpeech();if(menu&&!menu.hidden)positionMenu();}
+  function positionMenu(){if(!menu||menu.hidden)return;const r=pet.getBoundingClientRect(),w=menu.offsetWidth||130,h=menu.offsetHeight||42;let left=clamp(r.left+r.width/2-w/2,8,innerWidth-w-8),top=r.top-h-8;if(top<64)top=Math.min(innerHeight-h-8,r.bottom+8);menu.style.left=left+'px';menu.style.top=top+'px';}
+  function planHop(delay=4800+Math.random()*4000){clearTimeout(hopTimer);if(pet.hidden)return;hopTimer=setTimeout(()=>{if(document.hidden||drag){planHop();return;}place(Math.random()*(innerWidth-pet.offsetWidth-12)+6,Math.random()*(innerHeight-pet.offsetHeight-74)+68);pet.classList.add('is-hopping');setTimeout(()=>pet.classList.remove('is-hopping'),850);if(Math.random()<.42)speakLilGhost(any(['I found a new perch!','Boing! Still following the game.','Your move! I have a tiny theory.','Just checking the other corner.']));planHop();},delay);}
+  function triggerDizzy(){const now=performance.now();if(now-lastDizzyAt<3500||pet.hidden)return;lastDizzyAt=now;pet.classList.remove('is-dizzy');void pet.offsetWidth;pet.classList.add('is-dizzy');speakLilGhost('Whoa! My little head is spinning. Give me a moment to recover!');clearTimeout(dizzyTimer);dizzyTimer=setTimeout(()=>pet.classList.remove('is-dizzy'),2800);}
+  function onDeviceMotion(e){let a=e.acceleration,threshold=12;if(!a||[a.x,a.y,a.z].every(v=>v==null)){a=e.accelerationIncludingGravity;threshold=20;}if(!a)return;const magnitude=Math.hypot(a.x||0,a.y||0,a.z||0),now=performance.now();if(!onDeviceMotion.peaks)onDeviceMotion.peaks=[];if(magnitude>threshold)onDeviceMotion.peaks.push(now);onDeviceMotion.peaks=onDeviceMotion.peaks.filter(t=>now-t<850);if(onDeviceMotion.peaks.length>=3){onDeviceMotion.peaks=[];triggerDizzy();}}
+  function enablePhoneShake(){if(motionAsked)return;motionAsked=true;if(!('DeviceMotionEvent'in window))return;const ask=window.DeviceMotionEvent.requestPermission;if(typeof ask==='function'){try{ask.call(window.DeviceMotionEvent).then(result=>{if(result==='granted'&&!motionStarted){addEventListener('devicemotion',onDeviceMotion,{passive:true});motionStarted=true;}}).catch(()=>{});}catch{}}else if(!motionStarted){addEventListener('devicemotion',onDeviceMotion,{passive:true});motionStarted=true;}}
+  place(x,y);planHop();
+  pet.onpointerdown=e=>{if(e.button!==undefined&&e.button!==0)return;clearTimeout(hopTimer);pet.classList.add('is-dragging');drag={id:e.pointerId,offsetX:e.clientX-x,offsetY:e.clientY-y,startX:e.clientX,startY:e.clientY,lastX:e.clientX,lastY:e.clientY,lastAt:performance.now(),windowAt:performance.now(),distance:0,fast:0,reversals:0,lastDx:0,lastDy:0,moved:false};pet.setPointerCapture(e.pointerId);};
+  pet.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const now=performance.now(),dx=e.clientX-drag.lastX,dy=e.clientY-drag.lastY,dist=Math.hypot(dx,dy),dt=Math.max(1,now-drag.lastAt),speed=dist/dt;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;if(now-drag.windowAt>1000){drag.windowAt=now;drag.distance=0;drag.fast=0;drag.reversals=0;}drag.distance+=dist;if(speed>1)drag.fast++;if((dx*drag.lastDx+dy*drag.lastDy)<-18)drag.reversals++;drag.lastDx=dx;drag.lastDy=dy;drag.lastX=e.clientX;drag.lastY=e.clientY;drag.lastAt=now;if(drag.fast>=3||(drag.distance>740&&drag.fast>=1)||(drag.reversals>=3&&drag.fast>=2))triggerDizzy();if(drag.moved)place(e.clientX-drag.offsetX,e.clientY-drag.offsetY);};
   pet.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.moved){lastDragEnd=performance.now()+350;try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}drag=null;pet.classList.remove('is-dragging');planHop(5000);};pet.onpointercancel=()=>{drag=null;pet.classList.remove('is-dragging');planHop(5000);};
-  pet.onclick=()=>{if(performance.now()<lastDragEnd)return;speakLilGhost(lilGhostChat());pet.classList.add('is-happy','is-hopping');setTimeout(()=>pet.classList.remove('is-happy','is-hopping'),850);planHop(7000);};
-  pet.ondblclick=e=>{e.preventDefault();pet.classList.add('is-happy');setTimeout(()=>pet.classList.remove('is-happy'),700);speakLilGhost('Tiny ghost spin! Okay, back to chess.');};
-  pet.onkeydown=e=>{const d={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,-18],ArrowDown:[0,18]}[e.key];if(d){e.preventDefault();place(x+d[0],y+d[1]);localStorage.setItem(key,JSON.stringify({x,y}));}};
-  addEventListener('resize',()=>place(x,y,false));
+  pet.onclick=()=>{if(performance.now()<lastDragEnd)return;enablePhoneShake();if(menu){menu.hidden=!menu.hidden;if(!menu.hidden)positionMenu();}speakLilGhost('Choose Dance or Remove. Shake your phone and I get dizzy!');};
+  if(menu){menu.addEventListener('click',e=>{const action=e.target.closest('button')?.dataset.action;if(!action)return;menu.hidden=true;if(action==='dance'){clearTimeout(hopTimer);pet.classList.remove('is-dancing');void pet.offsetWidth;pet.classList.add('is-dancing');speakLilGhost('Dance time! Look at these tiny ghost moves!');setTimeout(()=>pet.classList.remove('is-dancing'),2200);planHop(3000);}else if(action==='remove'){clearTimeout(hopTimer);clearTimeout(dizzyTimer);pet.hidden=true;menu.hidden=true;if(bubble)bubble.hidden=true;if(motionStarted)removeEventListener('devicemotion',onDeviceMotion);}});}
+  document.addEventListener('pointerdown',e=>{if(menu&&!menu.hidden&&!pet.contains(e.target)&&!menu.contains(e.target))menu.hidden=true;});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu&&!menu.hidden){menu.hidden=true;pet.focus();}});
+  pet.onkeydown=e=>{const d={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,-18],ArrowDown:[0,18]}[e.key];if(d){e.preventDefault();place(x+d[0],y+d[1]);try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}else if(e.key==='Enter'||e.key===' '){e.preventDefault();enablePhoneShake();if(menu){menu.hidden=!menu.hidden;if(!menu.hidden)positionMenu();}}};
+  addEventListener('resize',()=>place(x,y));
   $('#analysis-lil-ghost').onclick=()=>{const item=analysisReview?.moves?.[analysisPosition-1],comment=$('#analysis-comment');reactLilGhost(item?.grade||'great');comment.textContent=item?'Lil Ghost says: '+item.explanation+' Keep stepping through the moves to see the idea on the board.':'Lil Ghost says: Pick any move below and I will show you the position and what changed.';};
 }
 // ---------- Calibrated Elo puzzle challenge ----------

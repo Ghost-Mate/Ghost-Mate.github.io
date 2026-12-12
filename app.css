@@ -78,7 +78,7 @@
   .analysis-review-mobile #analyse{position:fixed;z-index:22;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));width:auto;margin:0;box-shadow:0 4px 18px #0008}
 }
 
-/* Lil Ghost: a small draggable companion with board-aware bumping */
+/* Lil Ghost: a free-moving draggable companion with character actions */
 .lil-ghost-floater{position:fixed;left:auto;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:19;width:64px;min-height:77px;padding:3px 4px 5px;border:0;border-radius:16px;background:#282c24d9;color:#eef3e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;cursor:grab;touch-action:none;user-select:none;filter:drop-shadow(0 6px 12px #0006);transition:filter .15s,scale .15s}
 .lil-ghost-floater:hover{scale:1.06;filter:drop-shadow(0 8px 15px #0008)}.lil-ghost-floater:active{cursor:grabbing}
 .lil-ghost-floater>span:last-child{font-size:8px;font-weight:800;letter-spacing:.02em;color:#d4e4c4}
@@ -138,3 +138,14 @@ body.analysis-open #lil-ghost{display:none}
 .analysis-best{margin:2px 0 0;padding:7px 9px;border:1px solid #a9d17a55;border-radius:6px;background:#81b64c18;color:#cde7ad;font-size:10px;font-weight:700;text-align:left}.analysis-best:hover{background:#81b64c30}.analysis-ghost>div{min-width:0}.analysis-ghost p{overflow-wrap:anywhere}
 .analysis-move[aria-current="true"]{border-color:#a9d17a70;background:#81b64c18}
 @media(max-width:700px){.analysis-best{min-height:40px;font-size:11px}.analysis-ghost{gap:7px}.analysis-move{grid-template-columns:30px minmax(30px,1fr) 42px auto}.elo-best-arrow line{stroke-width:.18}}
+
+/* Lil Ghost action popover */
+.lil-ghost-menu{position:fixed;z-index:32;display:flex;gap:6px;padding:5px;border:1px solid #a9d17a55;border-radius:10px;background:#20241ef2;box-shadow:0 6px 20px #0008;animation:lil-pop .15s ease-out}
+.lil-ghost-menu[hidden]{display:none!important}.lil-ghost-menu button{min-height:34px;padding:0 11px;border:1px solid #ffffff20;border-radius:7px;background:#ffffff0b;color:#e8f0df;font:700 10px var(--sans);touch-action:manipulation}.lil-ghost-menu button:first-child{border-color:#a9d17a55;background:#81b64c25;color:#d7efbc}.lil-ghost-menu button:hover{background:#ffffff18}.lil-ghost-speech{transition:left .08s linear,top .08s linear}
+.lil-ghost-floater.is-dancing>.lil-ghost-art{animation:lil-dance .36s ease-in-out infinite alternate}.lil-ghost-floater.is-dizzy>.lil-ghost-art{animation:lil-dizzy .5s ease-in-out infinite}.lil-ghost-floater.is-dizzy .ghost-eye{transform-origin:center;animation:lil-eyes .65s ease-in-out infinite alternate}
+.lil-ghost-floater.is-dizzy:after{content:'✦';position:absolute;top:-8px;right:5px;color:#f4d36f;font-size:13px;animation:lil-orbit .8s linear infinite}
+@keyframes lil-dance{from{transform:rotate(-18deg) translateY(0)}to{transform:rotate(18deg) translateY(-9px)}}
+@keyframes lil-dizzy{0%,100%{transform:rotate(-9deg) translateY(0)}50%{transform:rotate(9deg) translateY(-3px)}}
+@keyframes lil-eyes{from{scale:1}to{scale:.68}}
+@keyframes lil-orbit{to{rotate:360deg}}
+@media(max-width:700px){.lil-ghost-menu{gap:5px;padding:4px}.lil-ghost-menu button{min-height:38px;padding:0 12px;font-size:11px}}
