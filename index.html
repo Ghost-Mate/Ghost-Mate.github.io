@@ -46,12 +46,29 @@
       </div>
     </div>
 
+    <section class="elo-launch" aria-labelledby="elo-heading">
+      <div><div class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> A QUICK CHALLENGE</div><h2 id="elo-heading">Guess your Elo<span class="heading-period">.</span></h2><p>Try 10 or 15 chess puzzles. Lil Ghost will estimate your playing strength from your first answers.</p></div>
+      <div class="elo-launch-actions"><label for="puzzle-count">PUZZLES<select id="puzzle-count"><option value="10">10 puzzles</option><option value="15">15 puzzles</option></select></label><button id="start-elo" class="go" type="button">Start challenge <span aria-hidden="true">→</span></button></div>
+    </section>
+
     <section class="library-section" aria-labelledby="library-heading">
       <div class="section-heading"><div><div class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> YOUR COLLECTION</div><h2 id="library-heading">Your GhostMates<span class="heading-period">.</span></h2></div><span class="collection-mark" aria-hidden="true">♟</span></div>
       <div id="library" class="library-grid"></div>
     </section>
     <footer class="site-footer"><span>Made for the love of the game.</span><span>Independent project · <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">Powered by Stockfish.js</a></span></footer>
   </section>
+
+  <main id="elo-mode" class="elo-mode" hidden>
+    <div class="elo-heading"><button id="elo-back" class="back-link" type="button">← Ghost library</button><span class="elo-progress" id="elo-progress">Puzzle 1 of 10</span></div>
+    <section class="elo-card">
+      <div class="elo-topline"><span id="elo-theme">TACTIC</span><span id="elo-rating">?</span></div>
+      <div id="elo-board" class="elo-board" role="grid" aria-label="Chess puzzle board"></div>
+      <div class="elo-ghost"><span aria-hidden="true">👻</span><div><b>Lil Ghost</b><p id="elo-comment" aria-live="polite">Find the best move.</p></div></div>
+      <div class="elo-actions"><button id="elo-hint" type="button">Hint</button><button id="elo-next" type="button" hidden>Next puzzle →</button></div>
+      <div id="elo-result" class="elo-result" hidden></div>
+    </section>
+    <p class="elo-disclaimer">A playful estimate from this puzzle set, not an official Chess.com, FIDE, or US Chess rating.</p>
+  </main>
 
   <main id="play" class="play-shell" hidden>
     <div class="play-heading"><button id="back" class="back-link" type="button"><span aria-hidden="true">←</span> Ghost library</button><div class="match-label"><span class="online-dot"></span> FRIENDLY MATCH</div><span class="play-spacer"></span></div>
@@ -64,11 +81,11 @@
       </section>
       <aside class="game-sidebar" aria-label="Game tools">
         <div class="sidebar-title"><span class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> AT THE BOARD</span><span class="sidebar-spark">✦</span></div>
-        <div class="coach-card"><div class="coach-head"><div><span class="coach-icon">✦</span><b>Little coach</b></div><label class="switch"><input type="checkbox" id="coach" checked><span class="switch-track"></span><span class="sr-only">Toggle coach</span></label></div><p class="coach-description">A gentle nudge when you want one.</p><div id="meter" aria-label="Position evaluation"><i></i></div><div id="advice" class="advice-text" aria-live="polite">Your move. Ask me if you need help.</div><div class="row coach-actions"><button id="hint" type="button">Hint <span aria-hidden="true">↗</span></button><button id="show" type="button">Best move <span aria-hidden="true">✦</span></button></div></div>
+        <div class="coach-card"><div class="coach-head"><div><span class="coach-icon">✦</span><b>Lil Ghost</b></div><label class="switch"><input type="checkbox" id="coach" checked><span class="switch-track"></span><span class="sr-only">Toggle coach</span></label></div><p class="coach-description">A gentle nudge when you want one.</p><div id="meter" aria-label="Position evaluation"><i></i></div><div id="advice" class="advice-text" aria-live="polite">Your move. Ask me if you need help.</div><div class="row coach-actions"><button id="hint" type="button">Hint <span aria-hidden="true">↗</span></button><button id="show" type="button">Best move <span aria-hidden="true">✦</span></button></div></div>
         <div class="card spots-card" id="spots"></div>
         <div class="moves-card"><div class="moves-heading"><span>MOVE HISTORY</span><span class="moves-symbol">↗</span></div><p id="moves">Your game begins with the first move.</p></div>
         <div class="game-actions"><div class="row"><button id="undo" type="button">↶ &nbsp;Take back</button><button id="resign" type="button">Resign</button></div><div class="row"><button id="rematch" type="button">↻ &nbsp;Rematch</button><button id="share" type="button" hidden>Share result ↗</button></div><button id="analyse" class="analyse-button" type="button" hidden>♟ &nbsp; Analyse game</button></div>
-        <section id="analysis-panel" class="analysis-panel" aria-label="Game analysis" hidden><div class="analysis-heading"><b>Game analysis</b><button id="close-analysis" type="button" aria-label="Close analysis">×</button></div><div class="analysis-ghost"><span aria-hidden="true">👻</span><div><b id="analysis-grade">Little ghost coach</b><p id="analysis-comment">Let’s look at the game together.</p></div></div><div class="analysis-nav"><button id="analysis-prev" type="button" aria-label="Previous move">← Previous</button><span id="analysis-ply">Game review</span><button id="analysis-next" type="button" aria-label="Next move">Next →</button></div><svg id="analysis-graph" class="analysis-graph" viewBox="0 0 1000 100" role="slider" aria-label="Game evaluation chart" tabindex="0"></svg><p id="analysis-status" role="status" aria-live="polite">Reviewing the game with Stockfish.</p><div id="analysis-summary" class="analysis-summary" hidden></div><ol id="analysis-moves" class="analysis-moves"></ol></section>
+        <section id="analysis-panel" class="analysis-panel" aria-label="Game analysis" hidden><div class="analysis-heading"><b>Game analysis</b><button id="close-analysis" type="button" aria-label="Close analysis">×</button></div><div class="analysis-ghost"><span aria-hidden="true">👻</span><div><b id="analysis-grade">Lil Ghost</b><p id="analysis-comment">Let’s look at the game together.</p></div></div><div class="analysis-nav"><button id="analysis-prev" type="button" aria-label="Previous move">← Previous</button><span id="analysis-ply">Game review</span><button id="analysis-next" type="button" aria-label="Next move">Next →</button></div><svg id="analysis-graph" class="analysis-graph" viewBox="0 0 1000 100" role="slider" aria-label="Game evaluation chart" tabindex="0"></svg><p id="analysis-status" role="status" aria-live="polite">Reviewing the game with Stockfish.</p><div id="analysis-summary" class="analysis-summary" hidden></div><ol id="analysis-moves" class="analysis-moves"></ol></section>
       </aside>
     </div>
     <footer class="play-footer">A GhostMate is a playful imitation built from public games, not the real person. &nbsp;·&nbsp; <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">Stockfish.js</a> (GPLv3)</footer>
@@ -76,4 +93,3 @@
   <script type="module" src="app.js"></script>
 </body>
 </html>
-

@@ -1,82 +1,70 @@
-👻 Ghost Friend
+# GhostMate
 
-<h3 align="center">Turn Any Chess Player Into Your Bot!</h3><p align="center">
-  <a href="https://ghost-mate.github.io/">
-    <img src="https://img.shields.io/badge/PLAY%20NOW-Ghost%20Friend-8A2BE2?style=for-the-badge&logo=lichess&logoColor=white" alt="Play Ghost Friend">
-  </a>
-</p><p align="center">
-  <b>Your friends don't have to be online to play chess with them.</b>
-  <br>
-  Create their ghost, challenge it, and discover how well you know their game.
-</p>---
+GhostMate is a browser based chess project that turns a player's public games into a lightweight chess opponent. Play a GhostMate, review a finished game move by move with Stockfish, or try a short puzzle challenge with Lil Ghost.
 
-♟️ What is Ghost Friend?
+**Live site:** [ghost-mate.github.io](https://ghost-mate.github.io/)  
+**Repository:** [Ghost-Mate/Ghost-Mate.github.io](https://github.com/Ghost-Mate/Ghost-Mate.github.io)
 
-Ghost Friend brings your favorite chess opponents back to the board!
+## Features
 
-Just enter a username from "Chess.com" (https://www.chess.com/) or "Lichess" (https://lichess.org/), and Ghost Friend analyzes their publicly available games to create a playable opponent that imitates their playing style.
+- Create an opponent from public Chess.com or Lichess games.
+- See the player's profile image when the platform provides one.
+- Play a local match against the opponent's learned opening and move tendencies.
+- Review completed games on the board, move by move, with engine evaluations, best lines, move grades, accuracy estimates, and an evaluation graph.
+- Use Lil Ghost for hints during a game and explanations during a review.
+- Try **Guess your Elo** with 10 or 15 tactical puzzles, including mating patterns and forks.
+- Use the responsive interface on desktop and mobile, including dark mobile styling.
+- Keep saved GhostMates in the current browser using local storage.
 
-Want to challenge your friend while they're sleeping? Want to practice against your toughest opponent? Or finally get that win you've been waiting for?
+## Run locally
 
-Your ghost is ready. 👻
+GhostMate is a static web app using JavaScript modules and WebAssembly. Serve the project over HTTP; opening `index.html` directly will prevent modules and the chess engine from loading.
 
-✨ Features
+1. Install Python 3, Node.js, or another static file server.
+2. From the project directory, start a server:
 
-Feature| Description
-👻 Ghost Creation| Create a playable ghost using any supported player's username.
-🧠 Style Imitation| Analyze public games and reproduce the player's playing tendencies.
-💡 Smart Hints| Get suggestions for strong moves when you're unsure what to play.
-🎓 Chess Coach| Get coaching assistance to understand positions and improve your decisions.
-♟️ Interactive Matches| Play against your favorite players' ghosts anytime.
-🌐 Dual Platform Support| Supports Chess.com and Lichess usernames.
-💾 Local Ghost Library| Keep your created ghosts saved in your browser.
-🔒 Privacy Friendly| Ghost libraries are stored locally in each visitor's browser.
+   ```sh
+   python -m http.server 8000
+   ```
 
-💡 Hint & Coach System
+3. Open [http://localhost:8000](http://localhost:8000).
 
-Not sure what your next move should be?
+The Stockfish JavaScript and WebAssembly files are included in `engine/`. Keep both files together when copying or deploying the site.
 
-Ghost Friend isn't just about playing against other people. It also helps you become a better player!
+## Deploy with GitHub Pages
 
-- Move Hints: Get suggestions for strong moves in your current position.
-- Chess Coaching: Receive guidance to better understand your position and possible decisions.
-- Learn While Playing: Improve your chess skills while enjoying your matches.
+1. Push the project files to the repository's `main` branch.
+2. In the repository settings, enable GitHub Pages for the `main` branch and root folder if Pages is not already configured.
+3. Wait for the Pages deployment to finish, then open the published site over HTTPS.
 
-🚀 How It Works
+The page is static; no application server or build step is required.
 
-1. Find a Player: Choose a Chess.com or Lichess username.
-2. Create a Ghost: Let Ghost Friend analyze their available public games.
-3. Start Playing: Challenge your newly created ghost.
-4. Get Better: Use Hint and Coach features to improve your own game.
-5. Build Your Library: Save your favorite ghosts for future matches.
+## Privacy and external services
 
-🔐 Privacy
+- GhostMate saves generated opponent profiles and preferences in the visitor's browser. It does not have a GhostMate account service or a project database.
+- Public game data and profile images are requested from Chess.com or Lichess when a visitor creates a GhostMate. Availability depends on each platform's public endpoints and rate limits.
+- Stockfish analysis runs in the browser using the included engine files.
+- Google Fonts are loaded from Google Fonts when a network connection is available.
 
-Your Ghost Library is stored only in your browser.
+## Guess your Elo
 
-Ghost Friend does not require a centralized account system to maintain your personal ghost collection. Your saved ghosts stay in your local browser storage.
+The challenge presents 10 or 15 positions from the app's small tactical puzzle set. It includes mating patterns, knight and queen forks, and positions where a major piece can be won. Only a correct first attempt counts; using a hint removes that puzzle from the scored sample. The result shows the percentage solved among unhinted puzzles and an Elo style estimate adjusted for their labeled difficulty.
 
-🌍 Supported Platforms
+This is a small, informal feature, not a standardized rating test. Puzzle selection and difficulty labels are curated for the app and do not produce an official Chess.com, FIDE, or US Chess rating.
 
-- "Chess.com" (https://www.chess.com/)
-- "Lichess" (https://lichess.org/)
+## Project structure
 
----
+- `index.html` — page structure and accessible controls
+- `app.css` — layout, board, analysis, challenge, and mobile styles
+- `app.js` — application flow, chess interaction, game analysis, and puzzle challenge
+- `ghost.js` — opponent behavior and game style
+- `lib/chess.js` — chess rules and legal move generation
+- `lib/analysis.js` — game replay and move review classification
+- `lib/engine.js` — Stockfish worker interface
+- `lib/puzzles.js` — puzzle positions, solutions, and challenge labels
+- `lib/cache.js` — local browser storage
+- `engine/` — Stockfish JavaScript and WebAssembly runtime
 
-<p align="center">
-  <h2 align="center">👻 Ready to Meet Your Ghost?</h2>
-  <p align="center">
-    Stop waiting for your friends to come online.
-    <br>
-    Their ghosts are always ready for a game.
-  </p>
-  <p align="center">
-    <a href="https://ghost-mate.github.io/">
-      <img src="https://img.shields.io/badge/PLAY%20NOW-8A2BE2?style=for-the-badge&logo=github&logoColor=white" alt="Play Now">
-    </a>
-  </p>
-</p>---
+## Credits
 
-<p align="center">
-  Made with ♟️ and 👻
-</p>
+GhostMate uses [Stockfish.js](https://github.com/nmrugg/stockfish.js), a JavaScript and WebAssembly port of the Stockfish chess engine. Stockfish is distributed under the GNU General Public License v3.0; see the included engine distribution for its license and notices.

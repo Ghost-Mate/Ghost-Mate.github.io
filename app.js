@@ -4,6 +4,7 @@ import { Engine } from './lib/engine.js';
 import { cache } from './lib/cache.js';
 import { book as openings } from './lib/book.js';
 import { replaySans, classifyReview } from './lib/analysis.js';
+import { puzzles } from './lib/puzzles.js';
 import { buildGhost, bookMove, ghostDepth, pickLine, weakSpots } from './ghost.js';
 
 const $ = s => document.querySelector(s);
@@ -11,6 +12,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
 let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null;
+let eloPuzzles = [], eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false;
 const pos = () => analysisPosition >= 0 && reviewPositions ? reviewPositions[analysisPosition] : hist[hist.length - 1].pos;
 
 function sound(kind = 'move') {
@@ -90,7 +92,7 @@ function showAnalysisCoach(ply) {
   const heading = $('#analysis-grade'), comment = $('#analysis-comment'), item = analysisReview?.moves?.[ply - 1];
   heading.className = item ? `analysis-grade-label ${item.grade}` : 'analysis-grade-label';
   if (!item) {
-    heading.textContent = 'Little ghost coach';
+    heading.textContent = 'Lil Ghost';
     comment.textContent = ply === 0 ? 'Starting position. I’ll help you spot the moments that changed the game.' : 'The game is over here. Pick a move to see what I noticed.';
     return;
   }
@@ -180,7 +182,7 @@ function playerMoveComment(m, before, after, san) {
 const save = () => cache.set('ghosts', library);
 const pct = ([s, n]) => n ? Math.round(s / n * 100) + '%' : '–';
 function showLibrary() {
-  round++; $('#home').hidden = false; $('#play').hidden = true;
+  round++; $('#home').hidden = false; $('#play').hidden = true; $('#elo-mode').hidden = true; $('#play').classList.remove('analysis-review-mobile');
   const cards = Object.values(library).map(g => {
     const first = Object.entries(g.book[new Chess().key()]?.m || {}).sort((a, b) => b[1] - a[1])[0];
     const fav = first ? new Chess().san(new Chess().fromUci(first[0])) : '–';
@@ -220,7 +222,7 @@ const win = score => {
 // ---------- game ----------
 function newGame(g, color) {
   ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
-  $('#home').hidden = true; $('#play').hidden = false; $('#share').hidden = true; $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
+  $('#home').hidden = true; $('#elo-mode').hidden = true; $('#play').hidden = false; $('#play').classList.remove('analysis-review-mobile'); $('#share').hidden = true; $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
   $('#analyse').hidden = true; $('#analyse').disabled = false; $('#analysis-panel').hidden = true; $('#analysis-moves').replaceChildren(); $('#analysis-status').textContent = 'Reviewing the game with Stockfish.'; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null;
   const opponentAvatar = avatarNode(g, 'avatar ghost-avatar'); opponentAvatar.id = 'ghost-avatar'; $('#ghost-avatar').replaceWith(opponentAvatar);
   say(any([`Hey, it’s me. Let’s see if you know ${g.name} as well as you think.`, 'Ready for a rematch? I’ve been studying.', 'I remember how your games usually go. Surprise me.']));
@@ -342,6 +344,85 @@ function click(i) {
   render();
 }
 
+// ---------- Elo puzzle challenge ----------
+function startElo() {
+  const count = +$('#puzzle-count').value;
+  eloPuzzles = [...puzzles].sort(() => Math.random() - .5).slice(0, count);
+  eloIndex = 0; eloScore = 0; eloEligible = 0; eloRatedRatings = [];
+  $('#home').hidden = true; $('#play').hidden = true; $('#elo-mode').hidden = false;
+  loadEloPuzzle();
+}
+function loadEloPuzzle() {
+  eloPuzzle = eloPuzzles[eloIndex]; eloPosition = new Chess(eloPuzzle.fen);
+  eloSelected = -1; eloResolved = false; eloUsedHint = false;
+  $('#elo-progress').textContent = `Puzzle ${eloIndex + 1} of ${eloPuzzles.length}`;
+  $('#elo-theme').textContent = eloPuzzle.theme.toUpperCase();
+  $('#elo-rating').textContent = `LEVEL ${eloPuzzle.rating}`;
+  $('#elo-comment').textContent = 'Find the best move. You have one scored attempt.';
+  $('#elo-hint').hidden = false; $('#elo-hint').disabled = false; $('#elo-next').hidden = true; $('#elo-result').hidden = true;
+  renderEloBoard();
+}
+function renderEloBoard() {
+  const p = eloPosition, cells = [], answer = eloResolved ? p.fromUci(eloPuzzle.move) : null;
+  for (let k=0;k<64;k++) {
+    const i = p.turn === 'w' ? k : 63-k, piece = p.board[i];
+    const c = el('div',{className:'sq'+((i%8+(i>>3))%2?'':' l'),role:'gridcell',tabIndex:0,ariaLabel:`${sqName(i)} ${piece ? piece.toUpperCase() : 'empty'}`,onclick:()=>eloClick(i)});
+    c.dataset.sq=sqName(i);
+    if(i===eloSelected)c.classList.add('sel');
+    if(answer&&(i===answer.from||i===answer.to))c.classList.add('last');
+    if(piece)c.append(el('span',{className:'pc '+colorOf(piece),innerHTML:pieceSvg(piece)}));
+    cells.push(c);
+  }
+  $('#elo-board').replaceChildren(...cells);
+}
+function eloClick(i) {
+  if(eloResolved)return;
+  const moves=eloPosition.moves();
+  if(eloSelected>=0) {
+    const move=moves.find(m=>m.from===eloSelected&&m.to===i);
+    if(move){resolveEloMove(move);return;}
+  }
+  eloSelected=colorOf(eloPosition.board[i])===eloPosition.turn?i:-1;
+  renderEloBoard();
+  if(eloSelected>=0)$('#elo-board').querySelectorAll('[data-sq]').forEach(cell=>{
+    const sq=sqIndex(cell.dataset.sq);
+    if(moves.some(m=>m.from===eloSelected&&m.to===sq))cell.classList.add('dot');
+  });
+}
+function resolveEloMove(move) {
+  const answer=eloPosition.fromUci(eloPuzzle.move), correct=move.from===answer.from&&move.to===answer.to;
+  eloResolved=true; eloSelected=-1;
+  if(!eloUsedHint){eloEligible++;eloRatedRatings.push(eloPuzzle.rating);if(correct)eloScore++;}
+  const san=eloPosition.san(answer), after=eloPosition.play(answer);
+  eloPosition=after;
+  $('#elo-hint').hidden=true; $('#elo-next').hidden=false;
+  const isMate=after.inCheck()&&after.moves().length===0;
+  $('#elo-comment').textContent=correct
+    ? (eloUsedHint?'Good find. A hint was used, so this one does not count toward the estimate.':`Exactly — ${san}${isMate?' is checkmate':' wins material'}. Nicely spotted!`)
+    : `Not quite. The best move was ${san}${isMate?' for checkmate':''}. ${eloPuzzle.tip}`;
+  renderEloBoard();
+}
+function estimateElo() {
+  const target=(eloScore+.5)/(eloEligible+1), ratings=eloRatedRatings.length?eloRatedRatings:eloPuzzles.map(p=>p.rating);
+  let lo=400,hi=2800;
+  for(let i=0;i<36;i++){const mid=(lo+hi)/2,expected=ratings.reduce((sum,r)=>sum+1/(1+10**((r-mid)/400)),0)/ratings.length;if(expected<target)lo=mid;else hi=mid;}
+  return Math.round((lo+hi)/20)*10;
+}
+function nextEloPuzzle() {
+  if(eloIndex+1<eloPuzzles.length){eloIndex++;loadEloPuzzle();return;}
+  const accuracy=eloEligible?`${Math.round(eloScore/eloEligible*100)}% accuracy`:'No unhinted answers counted',rating=estimateElo();
+  $('#elo-progress').textContent='Challenge complete';
+  $('#elo-theme').textContent='YOUR RESULT'; $('#elo-rating').textContent='';
+  $('#elo-comment').textContent=`Lil Ghost reviewed ${eloPuzzles.length} puzzles. Your estimate is a starting point for fun.`;
+  $('#elo-next').hidden=true;
+  const result=$('#elo-result'); result.hidden=false;
+  result.replaceChildren(el('strong',{textContent:`Estimated Elo: ${rating}`}),el('span',{textContent:`${eloScore} of ${eloEligible} unhinted puzzles solved on the first try · ${accuracy}`}),el('small',{textContent:'This quick estimate is based on a small puzzle sample. Play more games for a fuller picture.'}));
+}
+$('#start-elo').onclick=startElo;
+$('#elo-back').onclick=showLibrary;
+$('#elo-next').onclick=nextEloPuzzle;
+$('#elo-hint').onclick=()=>{eloUsedHint=true;$('#elo-comment').textContent=eloPuzzle.tip;$('#elo-hint').disabled=true;};
+
 // ---------- events ----------
 $('#form').onsubmit = e => { e.preventDefault(); summon($('#site').value, $('#user').value.trim()); };
 $('#logo').onclick = $('#back').onclick = showLibrary;
@@ -360,8 +441,8 @@ async function help(full) {
 }
 $('#hint').onclick = () => help(false);
 $('#show').onclick = () => help(true);
-$('#analyse').onclick = () => { $('#analysis-panel').hidden = false; analysisPosition = -1; analysisReview = null; analysisEvaluations = null; $('#evalbar').hidden = true; $('#analysis-graph').replaceChildren(); render(); analyseGame(); };
-$('#close-analysis').onclick = () => { $('#analysis-panel').hidden = true; analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; render(); };
+$('#analyse').onclick = () => { $('#analysis-panel').hidden = false; if (matchMedia('(max-width: 700px)').matches) $('#play').classList.add('analysis-review-mobile'); analysisPosition = -1; analysisReview = null; analysisEvaluations = null; $('#evalbar').hidden = true; $('#analysis-graph').replaceChildren(); render(); analyseGame(); };
+$('#close-analysis').onclick = () => { $('#analysis-panel').hidden = true; $('#play').classList.remove('analysis-review-mobile'); analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; render(); };
 $('#analysis-prev').onclick = () => selectAnalysisPly(analysisPosition - 1);
 $('#analysis-next').onclick = () => selectAnalysisPly(analysisPosition + 1);
 $('#analysis-moves').onclick = e => { const row = e.target.closest('[data-position]'); if (row) selectAnalysisPly(+row.dataset.position); };
@@ -388,4 +469,3 @@ library = await cache.get('ghosts') || {};
 $('#mute').textContent = muted ? '🔇' : '🔊';
 $('#mute').setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
 showLibrary();
-
