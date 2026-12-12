@@ -54,10 +54,12 @@ function moveGrade(loss, matchesBest) {
   return ['Blunder', 'blunder'];
 }
 function addAnalysisRow(index, result) {
-  const before = hist[index].pos, played = hist[index].last, mover = before.turn;
-  const san = sans[index]?.replace(/^\d+\.\s*/, '') || before.san(played);
+  const before = hist[index]?.pos, storedMove = hist[index + 1]?.last, mover = before?.turn;
+  if (!before || !mover) return el('li', { className: 'analysis-move', textContent: 'Move unavailable in this game record.' });
+  const played = storedMove && before.moves().find(m => before.uci(m) === before.uci(storedMove));
+  const san = sans[index]?.replace(/^\d+\.\s*/, '') || (played ? before.san(played) : 'Unknown move');
   const nextScore = evalCp(result.after), oldScore = evalCp(result.before), loss = Math.max(0, mover === 'w' ? oldScore - nextScore : nextScore - oldScore);
-  const pv = result.before?.pv?.[0], bestMove = pv && before.fromUci(pv), matched = bestMove && before.uci(bestMove) === before.uci(played);
+  const pv = result.before?.pv?.[0], bestMove = pv && before.fromUci(pv), matched = !!(played && bestMove && before.uci(bestMove) === before.uci(played));
   const [grade, gradeClass] = moveGrade(loss, matched);
   const moveNo = before.full + (mover === 'b' ? '…' : '.');
   const alternative = bestMove && !matched ? `Best: ${before.san(bestMove)}` : '';
@@ -83,9 +85,9 @@ async function analyseGame() {
       }
       const counts = { Inaccuracy: 0, Mistake: 0, Blunder: 0 };
       const rows = [];
-      for (let i = 0; i < sans.length; i++) {
+      for (let i = 0; i < hist.length - 1; i++) {
         const row = addAnalysisRow(i, { before: evaluations[i], after: evaluations[i + 1] });
-        const grade = row.querySelector('.analysis-grade').textContent;
+        const grade = row.querySelector('.analysis-grade')?.textContent;
         if (counts[grade] !== undefined) counts[grade]++;
         rows.push(row);
       }
