@@ -65,6 +65,12 @@ This is a small, informal feature, not a standardized rating test. Puzzle select
 - `lib/cache.js` — local browser storage
 - `engine/` — Stockfish JavaScript and WebAssembly runtime
 
+## AdSense placement
+
+The home page has two visibly labeled, responsive ad placeholders: one in the hero area and one between the challenge and GhostMate collection. They do not load ad scripts or display paid ads yet.
+
+After Google approves the site and you create responsive display ad units, replace each placeholder with its official AdSense code and the matching publisher and ad-unit IDs. Keep the **Advertisements** label and make sure ads remain clearly separate from game controls and navigation. See Google's guides for [creating display ad units](https://support.google.com/adsense/answer/9274025) and [responsive display ads](https://support.google.com/adsense/answer/9183362).
+
 ## Credits
 
 GhostMate uses [Stockfish.js](https://github.com/nmrugg/stockfish.js), a JavaScript and WebAssembly port of the Stockfish chess engine. Stockfish is distributed under the GNU General Public License v3.0; see the included engine distribution for its license and notices.
