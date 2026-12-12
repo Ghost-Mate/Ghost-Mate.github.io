@@ -91,6 +91,7 @@ function renderAnalysisGraph(active = analysisPosition) {
 function showAnalysisCoach(ply) {
   const heading = $('#analysis-grade'), comment = $('#analysis-comment'), item = analysisReview?.moves?.[ply - 1];
   heading.className = item ? `analysis-grade-label ${item.grade}` : 'analysis-grade-label';
+  reactLilGhost(item?.grade||'curious');
   if (!item) {
     heading.textContent = 'Lil Ghost';
     comment.textContent = ply === 0 ? 'Starting position. I’ll help you spot the moments that changed the game.' : 'The game is over here. Pick a move to see what I noticed.';
@@ -182,7 +183,7 @@ function playerMoveComment(m, before, after, san) {
 const save = () => cache.set('ghosts', library);
 const pct = ([s, n]) => n ? Math.round(s / n * 100) + '%' : '–';
 function showLibrary() {
-  round++; $('#home').hidden = false; $('#play').hidden = true; $('#elo-mode').hidden = true; $('#play').classList.remove('analysis-review-mobile');
+  round++; document.body.classList.remove('analysis-open'); $('#home').hidden = false; $('#play').hidden = true; $('#elo-mode').hidden = true; $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize')));
   const cards = Object.values(library).map(g => {
     const first = Object.entries(g.book[new Chess().key()]?.m || {}).sort((a, b) => b[1] - a[1])[0];
     const fav = first ? new Chess().san(new Chess().fromUci(first[0])) : '–';
@@ -201,7 +202,8 @@ async function summon(site, user) {
   try {
     const g = await buildGhost(site, user, t => { $('#status').textContent = t; });
     g.record = library[g.id]?.record || g.record;
-    library[g.id] = g; await save(); $('#status').textContent = `${g.name}'s GhostMate is ready!`; sound('summon'); showLibrary();
+    library[g.id] = g; await save(); $('#status').textContent = `${g.name}'s GhostMate is ready!`; sound('summon'); setupLilGhost();
+showLibrary();
   } catch (e) { $('#status').textContent = e.message; }
   button.disabled = false;
 }
@@ -222,7 +224,7 @@ const win = score => {
 // ---------- game ----------
 function newGame(g, color) {
   ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
-  $('#home').hidden = true; $('#elo-mode').hidden = true; $('#play').hidden = false; $('#play').classList.remove('analysis-review-mobile'); $('#share').hidden = true; $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
+  document.body.classList.remove('analysis-open'); $('#home').hidden = true; $('#elo-mode').hidden = true; $('#play').hidden = false; $('#play').classList.remove('analysis-review-mobile'); $('#share').hidden = true; requestAnimationFrame(() => dispatchEvent(new Event('resize'))); $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
   $('#analyse').hidden = true; $('#analyse').disabled = false; $('#analysis-panel').hidden = true; $('#analysis-moves').replaceChildren(); $('#analysis-status').textContent = 'Reviewing the game with Stockfish.'; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null;
   const opponentAvatar = avatarNode(g, 'avatar ghost-avatar'); opponentAvatar.id = 'ghost-avatar'; $('#ghost-avatar').replaceWith(opponentAvatar);
   say(any([`Hey, it’s me. Let’s see if you know ${g.name} as well as you think.`, 'Ready for a rematch? I’ve been studying.', 'I remember how your games usually go. Surprise me.']));
@@ -344,13 +346,58 @@ function click(i) {
   render();
 }
 
+function reactLilGhost(mood='curious') {
+  for(const pet of [$('#lil-ghost'),$('#analysis-lil-ghost')]){if(!pet)continue;pet.classList.remove('is-happy','is-worried','is-bonk');if(mood==='great'||mood==='best'||mood==='book')pet.classList.add('is-happy');else if(mood==='blunder'||mood==='miss')pet.classList.add('is-worried');}
+}
+function speakLilGhost(message) {
+  const pet=$('#lil-ghost'),bubble=$('#lil-ghost-speech');if(!pet||!bubble||document.body.classList.contains('analysis-open'))return;
+  bubble.textContent=message;bubble.hidden=false;const r=pet.getBoundingClientRect(),width=Math.min(210,innerWidth-28);
+  bubble.style.left=Math.max(14,Math.min(innerWidth-width-14,r.right-width))+'px';bubble.style.top=(r.top>84?r.top-56:r.bottom+7)+'px';
+  clearTimeout(speakLilGhost.timer);speakLilGhost.timer=setTimeout(()=>{bubble.hidden=true;},3100);
+}
+function lilGhostChat() {
+  const item=analysisReview?.moves?.[analysisPosition-1];
+  if(item)return 'Move '+item.move.san+': '+item.explanation+' Tap the move list and I will follow along.';
+  if(!$('#elo-mode').hidden)return 'One move can change everything. Pick your move, and I will tell you what I spotted.';
+  if(over)return 'The game is done! Open Analyse game and I will show you what changed the position.';
+  if(hist?.length>1)return 'I am watching the board. When the game ends, tap Analyse game and we will replay every move.';
+  return 'I am Lil Ghost! Make a GhostMate or try the Guess your Elo challenge.';
+}
+function setupLilGhost() {
+  const pet=$('#lil-ghost');if(!pet)return;const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),key='ghostmate-lil-ghost-position';
+  let x=innerWidth-82,y=innerHeight-172,drag=null,lastDragEnd=0,bumpAt=0;
+  try{const p=JSON.parse(localStorage.getItem(key));if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){x=p.x;y=p.y;}}catch{}
+  const obstacles=()=>[...document.querySelectorAll('.board-frame,#elo-board')].filter(n=>n.getClientRects().length&&!n.closest('[hidden]'));
+  const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+  const safeTop=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('padding-top'))||0;
+  function place(nx,ny,bump=true){
+    const w=pet.offsetWidth,h=pet.offsetHeight,top=Math.max(66,safeTop()+6);
+    nx=clamp(nx,6,innerWidth-w-6);ny=clamp(ny,top,innerHeight-h-6);
+    const box={left:nx,top:ny,right:nx+w,bottom:ny+h},hit=obstacles().find(n=>overlaps(box,n.getBoundingClientRect()));
+    if(hit){const o=hit.getBoundingClientRect(),opts=[{x:o.left-w-7,y:ny},{x:o.right+7,y:ny},{x:nx,y:o.top-h-7},{x:nx,y:o.bottom+7}].map(p=>({x:clamp(p.x,6,innerWidth-w-6),y:clamp(p.y,top,innerHeight-h-6)}));
+      const clear=opts.filter(p=>!obstacles().some(n=>overlaps({left:p.x,top:p.y,right:p.x+w,bottom:p.y+h},n.getBoundingClientRect())));
+      if(clear.length){clear.sort((a,b)=>(a.x-nx)**2+(a.y-ny)**2-((b.x-nx)**2+(b.y-ny)**2));nx=clear[0].x;ny=clear[0].y;}
+      if(bump&&performance.now()-bumpAt>650){bumpAt=performance.now();pet.classList.add('is-bonk');setTimeout(()=>pet.classList.remove('is-bonk'),650);speakLilGhost('Boop! I bumped the board. I will scoot around so you can keep playing.');}
+    }
+    x=nx;y=ny;pet.style.left=x+'px';pet.style.top=y+'px';pet.style.right='auto';pet.style.bottom='auto';
+  }
+  place(x,y,false);
+  pet.onpointerdown=e=>{if(e.button!==undefined&&e.button!==0)return;drag={id:e.pointerId,offsetX:e.clientX-x,offsetY:e.clientY-y,startX:e.clientX,startY:e.clientY,moved:false};pet.setPointerCapture(e.pointerId);e.preventDefault();};
+  pet.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;if(drag.moved)place(e.clientX-drag.offsetX,e.clientY-drag.offsetY);};
+  pet.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.moved){lastDragEnd=performance.now()+350;try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}drag=null;};pet.onpointercancel=()=>{drag=null;};
+  pet.onclick=()=>{if(performance.now()<lastDragEnd)return;speakLilGhost(lilGhostChat());pet.classList.add('is-happy');setTimeout(()=>pet.classList.remove('is-happy'),550);};
+  pet.ondblclick=e=>{e.preventDefault();pet.classList.add('is-happy');setTimeout(()=>pet.classList.remove('is-happy'),700);speakLilGhost('Tiny ghost spin! Okay, back to chess.');};
+  pet.onkeydown=e=>{const d={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,-18],ArrowDown:[0,18]}[e.key];if(d){e.preventDefault();place(x+d[0],y+d[1]);localStorage.setItem(key,JSON.stringify({x,y}));}};
+  addEventListener('resize',()=>place(x,y,false));
+  $('#analysis-lil-ghost').onclick=()=>{const item=analysisReview?.moves?.[analysisPosition-1],comment=$('#analysis-comment');reactLilGhost(item?.grade||'great');comment.textContent=item?'Lil Ghost says: '+item.explanation+' Keep stepping through the moves to see the idea on the board.':'Lil Ghost says: Pick any move below and I will show you the position and what changed.';};
+}
 // ---------- Elo puzzle challenge ----------
 function startElo() {
   const count = +$('#puzzle-count').value;
   eloPuzzles = [...puzzles].sort(() => Math.random() - .5).slice(0, count);
   eloIndex = 0; eloScore = 0; eloEligible = 0; eloRatedRatings = [];
   $('#home').hidden = true; $('#play').hidden = true; $('#elo-mode').hidden = false;
-  loadEloPuzzle();
+  loadEloPuzzle(); requestAnimationFrame(() => dispatchEvent(new Event('resize')));
 }
 function loadEloPuzzle() {
   eloPuzzle = eloPuzzles[eloIndex]; eloPosition = new Chess(eloPuzzle.fen);
@@ -441,8 +488,8 @@ async function help(full) {
 }
 $('#hint').onclick = () => help(false);
 $('#show').onclick = () => help(true);
-$('#analyse').onclick = () => { $('#analysis-panel').hidden = false; if (matchMedia('(max-width: 700px)').matches) $('#play').classList.add('analysis-review-mobile'); analysisPosition = -1; analysisReview = null; analysisEvaluations = null; $('#evalbar').hidden = true; $('#analysis-graph').replaceChildren(); render(); analyseGame(); };
-$('#close-analysis').onclick = () => { $('#analysis-panel').hidden = true; $('#play').classList.remove('analysis-review-mobile'); analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; render(); };
+$('#analyse').onclick = () => { $('#analysis-panel').hidden = false; document.body.classList.add('analysis-open'); if (matchMedia('(max-width: 700px)').matches) $('#play').classList.add('analysis-review-mobile'); analysisPosition = -1; analysisReview = null; analysisEvaluations = null; $('#evalbar').hidden = true; $('#analysis-graph').replaceChildren(); render(); analyseGame(); };
+$('#close-analysis').onclick = () => { $('#analysis-panel').hidden = true; document.body.classList.remove('analysis-open'); $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize'))); analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; render(); };
 $('#analysis-prev').onclick = () => selectAnalysisPly(analysisPosition - 1);
 $('#analysis-next').onclick = () => selectAnalysisPly(analysisPosition + 1);
 $('#analysis-moves').onclick = e => { const row = e.target.closest('[data-position]'); if (row) selectAnalysisPly(+row.dataset.position); };
@@ -451,6 +498,7 @@ $('#analysis-graph').onclick = e => { if (!reviewPositions) return; const rect =
 $('#analysis-graph').onkeydown = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); selectAnalysisPly(analysisPosition + (e.key === 'ArrowRight' ? 1 : -1)); } };
 $('#undo').onclick = () => {
   if (hist.length < 2) return;
+  document.body.classList.remove('analysis-open'); $('#play').classList.remove('analysis-review-mobile');
   if (over) { ghost.record[{ won: 'w', lost: 'l', draw: 'd' }[over]]--; save(); $('#analyse').hidden = true; $('#analysis-panel').hidden = true; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; }
   do { hist.pop(); sans.pop(); } while (hist.length > 1 && pos().turn !== me);
   over = ''; $('#share').hidden = true; $('#advice').textContent = ''; next();

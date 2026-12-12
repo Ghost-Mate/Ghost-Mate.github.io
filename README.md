@@ -11,7 +11,7 @@ GhostMate is a browser based chess project that turns a player's public games in
 - See the player's profile image when the platform provides one.
 - Play a local match against the opponent's learned opening and move tendencies.
 - Review completed games on the board, move by move, with engine evaluations, best lines, move grades, accuracy estimates, and an evaluation graph.
-- Use Lil Ghost for hints during a game and explanations during a review.
+- Ask Lil Ghost for hints and move explanations. The animated character can be clicked or dragged, reacts to reviewed moves, and bumps away from the board so it does not cover a square.
 - Try **Guess your Elo** with 10 or 15 tactical puzzles, including mating patterns and forks.
 - Use the responsive interface on desktop and mobile, including dark mobile styling.
 - Keep saved GhostMates in the current browser using local storage.

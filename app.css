@@ -77,3 +77,23 @@
   .analysis-review-mobile .play-footer{display:none}
   .analysis-review-mobile #analyse{position:fixed;z-index:22;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));width:auto;margin:0;box-shadow:0 4px 18px #0008}
 }
+
+/* Lil Ghost: a small draggable companion with board-aware bumping */
+.lil-ghost-floater{position:fixed;left:auto;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:19;width:64px;min-height:77px;padding:3px 4px 5px;border:0;border-radius:16px;background:#282c24d9;color:#eef3e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;cursor:grab;touch-action:none;user-select:none;filter:drop-shadow(0 6px 12px #0006);transition:filter .15s,scale .15s}
+.lil-ghost-floater:hover{scale:1.06;filter:drop-shadow(0 8px 15px #0008)}.lil-ghost-floater:active{cursor:grabbing}
+.lil-ghost-floater>span:last-child{font-size:8px;font-weight:800;letter-spacing:.02em;color:#d4e4c4}
+.lil-ghost-art{width:53px;height:56px;overflow:visible;animation:lil-float 2.8s ease-in-out infinite;filter:drop-shadow(0 3px 2px #17201455)}
+.ghost-cloak{fill:#d7e5d1;stroke:#75936d;stroke-width:1.5}.ghost-tuft{fill:none;stroke:#a8cd79;stroke-width:3;stroke-linecap:round}
+.ghost-eye{fill:#343932}.ghost-smile{fill:none;stroke:#536348;stroke-width:1.7;stroke-linecap:round}.ghost-cheek{fill:#eaa9a2;opacity:.8}.ghost-star{fill:#e8c86d}
+.lil-ghost-floater.is-happy .ghost-smile,.analysis-lil-avatar.is-happy .ghost-smile{stroke-width:2.5}
+.lil-ghost-floater.is-worried .ghost-eye,.analysis-lil-avatar.is-worried .ghost-eye{transform:translateY(1px) scale(.9)}
+.lil-ghost-floater.is-bonk,.analysis-lil-avatar.is-bonk{animation:lil-bonk .3s ease-in-out 2}
+.lil-ghost-speech{position:fixed;z-index:31;max-width:min(210px,calc(100vw - 28px));padding:9px 11px;border:1px solid #a9d17a55;border-radius:11px 11px 3px 11px;background:#20241e;color:#edf2e8;box-shadow:0 6px 20px #0007;font-size:10px;line-height:1.45;pointer-events:none;animation:lil-pop .18s ease-out}
+.analysis-lil-avatar{width:48px;height:48px;display:grid;place-items:center;flex:none;padding:0;border:1px solid #ffffff20;border-radius:50%;background:#81b64c20;cursor:pointer;touch-action:manipulation;transition:scale .15s,background .15s}
+.analysis-lil-avatar:hover{scale:1.08;background:#81b64c3a}.analysis-lil-avatar .lil-ghost-art{width:39px;height:42px}
+.analysis-lil-avatar.is-bonk{animation:lil-bonk .3s ease-in-out 2}
+body.analysis-open #lil-ghost{display:none}
+@keyframes lil-float{0%,100%{translate:0 0;rotate:-2deg}50%{translate:0 -4px;rotate:2deg}}
+@keyframes lil-bonk{25%{translate:-5px 0;rotate:-9deg}75%{translate:5px 0;rotate:9deg}}
+@keyframes lil-pop{from{opacity:0;scale:.92;translate:0 4px}to{opacity:1;scale:1;translate:0 0}}
+@media(max-width:700px){.lil-ghost-floater{right:8px;bottom:calc(88px + env(safe-area-inset-bottom));width:58px;min-height:70px}.lil-ghost-art{width:48px;height:50px}.lil-ghost-speech{font-size:11px}.analysis-lil-avatar{width:42px;height:42px}.analysis-lil-avatar .lil-ghost-art{width:35px;height:38px}}
