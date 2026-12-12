@@ -382,7 +382,7 @@ function setupLilGhost() {
     x=nx;y=ny;pet.style.left=x+'px';pet.style.top=y+'px';pet.style.right='auto';pet.style.bottom='auto';
   }
   place(x,y,false);
-  pet.onpointerdown=e=>{if(e.button!==undefined&&e.button!==0)return;drag={id:e.pointerId,offsetX:e.clientX-x,offsetY:e.clientY-y,startX:e.clientX,startY:e.clientY,moved:false};pet.setPointerCapture(e.pointerId);e.preventDefault();};
+  pet.onpointerdown=e=>{if(e.button!==undefined&&e.button!==0)return;drag={id:e.pointerId,offsetX:e.clientX-x,offsetY:e.clientY-y,startX:e.clientX,startY:e.clientY,moved:false};pet.setPointerCapture(e.pointerId);};
   pet.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;if(drag.moved)place(e.clientX-drag.offsetX,e.clientY-drag.offsetY);};
   pet.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.moved){lastDragEnd=performance.now()+350;try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}drag=null;};pet.onpointercancel=()=>{drag=null;};
   pet.onclick=()=>{if(performance.now()<lastDragEnd)return;speakLilGhost(lilGhostChat());pet.classList.add('is-happy');setTimeout(()=>pet.classList.remove('is-happy'),550);};
