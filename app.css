@@ -121,3 +121,20 @@ body.analysis-open #lil-ghost{display:none}
 .elo-board.is-replying{pointer-events:none;opacity:.88}
 @keyframes elo-piece-arrive{from{scale:.72;opacity:.55}to{scale:1;opacity:1}}
 .lil-ghost-floater>small{margin-top:-1px;color:#a6b99b;font:7px var(--mono);letter-spacing:.01em}
+
+/* Best-move arrow after a missed puzzle move */
+.elo-board{position:relative}
+.elo-best-arrow{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:5}
+.elo-best-arrow line{stroke:#b9ee84;stroke-width:.15;stroke-linecap:round;filter:drop-shadow(0 1px 2px #20281b)}
+.elo-board .sq.elo-best-from,.elo-board .sq.elo-best-to{position:relative;z-index:1;box-shadow:inset 0 0 0 100px #9aca6260}
+.elo-board .sq.elo-best-to{box-shadow:inset 0 0 0 100px #b9ee8470}
+/* Lil Ghost makes visible, board-aware hops and stays easy to drag on touch screens */
+.lil-ghost-floater{transition:left .7s cubic-bezier(.2,.8,.2,1),top .7s cubic-bezier(.2,.8,.2,1),filter .15s,scale .15s}
+.lil-ghost-floater.is-dragging{transition:none!important;touch-action:none}
+.lil-ghost-floater.is-hopping>.lil-ghost-art{animation:lil-hop .72s cubic-bezier(.2,.8,.25,1)}
+@keyframes lil-hop{0%,100%{translate:0 0;rotate:0deg;scale:1}28%{translate:0 -19px;rotate:-7deg;scale:1.08}54%{translate:0 2px;rotate:5deg;scale:.96}76%{translate:0 -5px;rotate:-2deg;scale:1.02}}
+.elo-result small{display:block;max-width:520px;margin:6px auto 0;color:var(--muted);line-height:1.5}
+
+.analysis-best{margin:2px 0 0;padding:7px 9px;border:1px solid #a9d17a55;border-radius:6px;background:#81b64c18;color:#cde7ad;font-size:10px;font-weight:700;text-align:left}.analysis-best:hover{background:#81b64c30}.analysis-ghost>div{min-width:0}.analysis-ghost p{overflow-wrap:anywhere}
+.analysis-move[aria-current="true"]{border-color:#a9d17a70;background:#81b64c18}
+@media(max-width:700px){.analysis-best{min-height:40px;font-size:11px}.analysis-ghost{gap:7px}.analysis-move{grid-template-columns:30px minmax(30px,1fr) 42px auto}.elo-best-arrow line{stroke-width:.18}}
