@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#120c24">
+<title>Ghost Friend</title><meta name="description" content="Play a ghost of your friend, built from their chess games, with a coach that finds their weak spots."><link rel="stylesheet" href="app.css"></head>
+<body>
+<header><h1 id="logo">👻 Ghost Friend</h1><button id="mute">🔊</button></header>
+<section id="home">
+  <h2>Can you beat them<br>while they're asleep?</h2>
+  <form id="form"><select id="site"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select>
+    <input id="user" placeholder="friend's username" autocomplete="off" required pattern="[A-Za-z0-9_\-]{2,30}"><button class="go">Summon 👻</button></form>
+  <p id="status" role="status"></p>
+  <h3>Your ghost library</h3><div id="library"></div>
+</section>
+<main id="play" hidden>
+  <div id="left">
+    <div class="who"><span class="ava">👻</span><div><b id="gname"></b><div id="bubble"></div></div></div>
+    <div id="wrap"><div id="board"></div><svg id="arrows" viewBox="0 0 8 8"></svg></div>
+    <div class="who you"><span class="ava">🧑</span><b>You</b><span id="turn"></span></div>
+  </div>
+  <aside>
+    <div class="card"><label class="switch"><input type="checkbox" id="coach" checked> 🎓 Coach</label>
+      <div id="meter"><i></i></div><div id="advice"></div>
+      <div class="row"><button id="hint">💡 Hint</button><button id="show">🎯 Best move</button></div></div>
+    <div class="card" id="spots"></div>
+    <div class="card"><div class="row"><button id="undo">↩ Take back</button><button id="resign">🏳 Resign</button></div>
+      <div class="row"><button id="rematch">🔁 Rematch</button><button id="back">📚 Library</button></div>
+      <button id="share" class="go" hidden>📣 Send result to friend</button><p id="moves"></p></div>
+  </aside>
+</main>
+<footer>Independent project, not affiliated with Chess.com or Lichess. A ghost copies habits from public games, it is not the real person. Engine: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a> (GPLv3).</footer>
+<script type="module" src="app.js"></script>
+</body></html>
