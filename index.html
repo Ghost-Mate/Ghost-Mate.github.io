@@ -64,13 +64,14 @@
   <main id="elo-mode" class="elo-mode" hidden>
     <div class="elo-heading"><button id="elo-back" class="back-link" type="button">← Ghost library</button><span class="elo-progress" id="elo-progress">Puzzle 1 of 10</span></div>
     <section class="elo-card">
-      <div class="elo-topline"><span id="elo-theme">TACTIC</span><span id="elo-rating">?</span></div>
+      <div class="elo-topline"><span id="elo-theme">TACTIC</span><span id="elo-rating">RATED PUZZLE</span></div>
       <div id="elo-board" class="elo-board" role="grid" aria-label="Chess puzzle board"></div>
+      <div id="elo-feedback" class="elo-feedback" role="status" aria-live="polite" hidden></div>
       <div class="elo-ghost"><span aria-hidden="true">👻</span><div><b>Lil Ghost</b><p id="elo-comment" aria-live="polite">Find the best move.</p></div></div>
       <div class="elo-actions"><button id="elo-hint" type="button">Hint</button><button id="elo-next" type="button" hidden>Next puzzle →</button></div>
       <div id="elo-result" class="elo-result" hidden></div>
     </section>
-    <p class="elo-disclaimer">A playful estimate from this puzzle set, not an official Chess.com, FIDE, or US Chess rating.</p>
+    <p class="elo-disclaimer">A puzzle-solving estimate on the Lichess scale; it is not a reliable substitute for your rapid or blitz game rating.</p>
   </main>
 
   <main id="play" class="play-shell" hidden>
@@ -93,7 +94,7 @@
     </div>
     <footer class="play-footer">A GhostMate is a playful imitation built from public games, not the real person. &nbsp;·&nbsp; <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">Stockfish.js</a> (GPLv3)</footer>
   </main>
-  <button id="lil-ghost" class="lil-ghost-floater" type="button" aria-label="Lil Ghost. Drag me or tap to chat." title="Drag me around, or tap for a comment."><svg class="lil-ghost-art" viewBox="0 0 64 68" aria-hidden="true"><path class="ghost-cloak" d="M10 55V31C10 17 19 7 32 7s22 10 22 24v24l-8-5-7 8-7-7-8 7-7-8z"/><path class="ghost-tuft" d="M28 9c-1-6 2-9 7-8 4 1 4 5 2 9"/><ellipse class="ghost-eye" cx="25" cy="31" rx="2.6" ry="3.5"/><ellipse class="ghost-eye" cx="40" cy="31" rx="2.6" ry="3.5"/><path class="ghost-smile" d="M28 39q4 5 9 0"/><circle class="ghost-cheek" cx="19" cy="38" r="2.2"/><circle class="ghost-cheek" cx="46" cy="38" r="2.2"/><path class="ghost-star" d="m47 13 1.5 3.4 3.5 1-3.5 1.3-1.5 3-1.3-3-3.4-1.3 3.4-1z"/></svg><span>Lil Ghost</span></button><div id="lil-ghost-speech" class="lil-ghost-speech" role="status" aria-live="polite" hidden></div>
+  <button id="lil-ghost" class="lil-ghost-floater" type="button" aria-label="Lil Ghost. Drag me or tap to chat." title="Drag me around, or tap for a comment."><svg class="lil-ghost-art" viewBox="0 0 64 68" aria-hidden="true"><path class="ghost-cloak" d="M10 55V31C10 17 19 7 32 7s22 10 22 24v24l-8-5-7 8-7-7-8 7-7-8z"/><path class="ghost-tuft" d="M28 9c-1-6 2-9 7-8 4 1 4 5 2 9"/><ellipse class="ghost-eye" cx="25" cy="31" rx="2.6" ry="3.5"/><ellipse class="ghost-eye" cx="40" cy="31" rx="2.6" ry="3.5"/><path class="ghost-smile" d="M28 39q4 5 9 0"/><circle class="ghost-cheek" cx="19" cy="38" r="2.2"/><circle class="ghost-cheek" cx="46" cy="38" r="2.2"/><path class="ghost-star" d="m47 13 1.5 3.4 3.5 1-3.5 1.3-1.5 3-1.3-3-3.4-1.3 3.4-1z"/></svg><span>Lil Ghost</span><small>drag · tap</small></button><div id="lil-ghost-speech" class="lil-ghost-speech" role="status" aria-live="polite" hidden></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

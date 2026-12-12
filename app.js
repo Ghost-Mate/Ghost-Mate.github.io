@@ -12,7 +12,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
 let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null;
-let eloPuzzles = [], eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false;
+let eloPuzzles = [], eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false, eloUserSide = 'w', eloSolutionIndex = 1, eloLastMove = null, eloReplyPending = false;
 const pos = () => analysisPosition >= 0 && reviewPositions ? reviewPositions[analysisPosition] : hist[hist.length - 1].pos;
 
 function sound(kind = 'move') {
@@ -364,7 +364,7 @@ function lilGhostChat() {
   return 'I am Lil Ghost! Make a GhostMate or try the Guess your Elo challenge.';
 }
 function setupLilGhost() {
-  const pet=$('#lil-ghost');if(!pet)return;const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),key='ghostmate-lil-ghost-position';
+  const pet=$('#lil-ghost');if(!pet||pet.dataset.interactive==='true')return;pet.dataset.interactive='true';const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),key='ghostmate-lil-ghost-position';
   let x=innerWidth-82,y=innerHeight-172,drag=null,lastDragEnd=0,bumpAt=0;
   try{const p=JSON.parse(localStorage.getItem(key));if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){x=p.x;y=p.y;}}catch{}
   const obstacles=()=>[...document.querySelectorAll('.board-frame,#elo-board')].filter(n=>n.getClientRects().length&&!n.closest('[hidden]'));
@@ -391,84 +391,160 @@ function setupLilGhost() {
   addEventListener('resize',()=>place(x,y,false));
   $('#analysis-lil-ghost').onclick=()=>{const item=analysisReview?.moves?.[analysisPosition-1],comment=$('#analysis-comment');reactLilGhost(item?.grade||'great');comment.textContent=item?'Lil Ghost says: '+item.explanation+' Keep stepping through the moves to see the idea on the board.':'Lil Ghost says: Pick any move below and I will show you the position and what changed.';};
 }
-// ---------- Elo puzzle challenge ----------
+// ---------- Calibrated Elo puzzle challenge ----------
+const puzzleThemeNames={fork:'Fork',pin:'Pin',sacrifice:'Sacrifice',discoveredAttack:'Discovered attack',hangingPiece:'Hanging piece',trappedPiece:'Trapped piece',defensiveMove:'Defensive move',deflection:'Deflection',intermezzo:'Intermezzo',attraction:'Attraction',clearance:'Clearance',capturingDefender:'Remove the defender',backRankMate:'Back-rank mate',mateIn2:'Mate in two',mateIn3:'Mate in three',skewer:'Skewer',xRayAttack:'X-ray attack',doubleCheck:'Double check',quietMove:'Quiet move',promotion:'Promotion',smotheredMate:'Smothered mate',exposedKing:'Exposed king',kingsideAttack:'King attack',advancedPawn:'Advanced pawn'};
+const puzzleHints={fork:'Look for one move that attacks two valuable targets.',pin:'Can a piece attack through a more valuable piece?',sacrifice:'Consider giving material to open lines toward the king.',discoveredAttack:'Move one piece to uncover an attack from another.',hangingPiece:'Check which enemy piece is least protected.',trappedPiece:'Look for a piece with very few safe squares.',defensiveMove:'Find the move that stops the opponent’s threat first.',deflection:'Can you lure a defender away from its duty?',intermezzo:'Look for a forcing move before the obvious recapture.',attraction:'Can you draw the king or a defender onto a vulnerable square?',clearance:'Which piece should move to open a line?',capturingDefender:'Can you remove the piece protecting the target?',backRankMate:'Check the king’s escape squares on the back rank.',mateIn2:'Look for a forcing check that limits every reply.',mateIn3:'Start with checks and keep the king boxed in.',skewer:'Can you attack a valuable piece behind another one?',xRayAttack:'Look through the front piece to the target behind it.',doubleCheck:'A double check can force the king to move.',quietMove:'Check for a calm move that creates a hard-to-answer threat.',promotion:'Can a pawn advance with a promotion threat?',smotheredMate:'The king may be trapped by its own pieces.',exposedKing:'Find a forcing way to expose the king.',kingsideAttack:'Look for a forcing line near the enemy king.',advancedPawn:'Can the passed pawn become decisive?'};
+function chooseEloPuzzles(count) {
+  const sorted=[...puzzles].sort((a,b)=>a.rating-b.rating),picked=[];
+  for(let i=0;i<count;i++){const start=Math.floor(i*sorted.length/count),end=Math.max(start+1,Math.floor((i+1)*sorted.length/count)),band=sorted.slice(start,end);picked.push(band[Math.random()*band.length|0]);}
+  return picked;
+}
+function setEloFeedback(kind,message) {
+  const box=$('#elo-feedback');box.className='elo-feedback '+kind;box.textContent=message;box.hidden=false;
+}
 function startElo() {
-  const count = +$('#puzzle-count').value;
-  eloPuzzles = [...puzzles].sort(() => Math.random() - .5).slice(0, count);
-  eloIndex = 0; eloScore = 0; eloEligible = 0; eloRatedRatings = [];
-  $('#home').hidden = true; $('#play').hidden = true; $('#elo-mode').hidden = false;
-  loadEloPuzzle(); requestAnimationFrame(() => dispatchEvent(new Event('resize')));
+  const count=+$('#puzzle-count').value;
+  eloPuzzles=chooseEloPuzzles(count);eloIndex=0;eloScore=0;eloEligible=0;eloRatedRatings=[];
+  $('#home').hidden=true;$('#play').hidden=true;$('#elo-mode').hidden=false;
+  sound('summon');loadEloPuzzle();requestAnimationFrame(()=>dispatchEvent(new Event('resize')));
 }
 function loadEloPuzzle() {
-  eloPuzzle = eloPuzzles[eloIndex]; eloPosition = new Chess(eloPuzzle.fen);
-  eloSelected = -1; eloResolved = false; eloUsedHint = false;
-  $('#elo-progress').textContent = `Puzzle ${eloIndex + 1} of ${eloPuzzles.length}`;
-  $('#elo-theme').textContent = eloPuzzle.theme.toUpperCase();
-  $('#elo-rating').textContent = `LEVEL ${eloPuzzle.rating}`;
-  $('#elo-comment').textContent = 'Find the best move. You have one scored attempt.';
-  $('#elo-hint').hidden = false; $('#elo-hint').disabled = false; $('#elo-next').hidden = true; $('#elo-result').hidden = true;
+  eloPuzzle=eloPuzzles[eloIndex];
+  const base=new Chess(eloPuzzle.fen),setup=base.fromUci(eloPuzzle.moves[0]);
+  if(!setup)throw new Error('This puzzle has an invalid setup move.');
+  eloPosition=base.play(setup);eloUserSide=eloPosition.turn;eloSolutionIndex=1;
+  eloSelected=-1;eloResolved=false;eloUsedHint=false;eloLastMove={from:setup.from,to:setup.to,result:'reply'};eloReplyPending=false;
+  $('#elo-progress').textContent=`Puzzle ${eloIndex+1} of ${eloPuzzles.length} · ${eloScore} solved`;
+  $('#elo-theme').textContent='TACTICAL POSITION';$('#elo-rating').textContent='RATED PUZZLE';
+  $('#elo-comment').textContent=`Find the full best line. You play as ${eloUserSide==='w'?'White':'Black'}. Drag a piece or tap it, then choose its destination.`;
+  $('#elo-feedback').hidden=true;$('#elo-feedback').className='elo-feedback';
+  $('#elo-hint').hidden=false;$('#elo-hint').disabled=false;$('#elo-next').hidden=true;$('#elo-next').textContent=eloIndex===eloPuzzles.length-1?'See estimate →':'Next puzzle →';$('#elo-result').hidden=true;
   renderEloBoard();
 }
 function renderEloBoard() {
-  const p = eloPosition, cells = [], answer = eloResolved ? p.fromUci(eloPuzzle.move) : null;
-  for (let k=0;k<64;k++) {
-    const i = p.turn === 'w' ? k : 63-k, piece = p.board[i];
-    const c = el('div',{className:'sq'+((i%8+(i>>3))%2?'':' l'),role:'gridcell',tabIndex:0,ariaLabel:`${sqName(i)} ${piece ? piece.toUpperCase() : 'empty'}`,onclick:()=>eloClick(i)});
+  const p=eloPosition,cells=[]; $('#elo-board').dataset.puzzleId=eloPuzzle.id; $('#elo-board').dataset.step=String(eloSolutionIndex);
+  for(let k=0;k<64;k++){
+    const i=eloUserSide==='w'?k:63-k,piece=p.board[i],own=piece&&colorOf(piece)===eloUserSide;
+    const c=el('div',{className:'sq'+((i%8+(i>>3))%2?'':' l'),role:'gridcell',tabIndex:0,ariaLabel:`${sqName(i)} ${piece?piece.toUpperCase():'empty'}`,onclick:()=>eloClick(i),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();eloClick(i);}}});
     c.dataset.sq=sqName(i);
     if(i===eloSelected)c.classList.add('sel');
-    if(answer&&(i===answer.from||i===answer.to))c.classList.add('last');
+    if(eloLastMove&&(i===eloLastMove.from||i===eloLastMove.to))c.classList.add('elo-'+eloLastMove.result);
+    if(own&&!eloResolved){c.draggable=true;c.ondragstart=e=>{eloSelected=i;e.dataTransfer?.setData('text/plain',sqName(i));};}
+    c.ondragover=e=>e.preventDefault();
+    c.ondrop=e=>{e.preventDefault();const from=e.dataTransfer?.getData('text/plain');if(from)eloTryMove(sqIndex(from),i);};
     if(piece)c.append(el('span',{className:'pc '+colorOf(piece),innerHTML:pieceSvg(piece)}));
     cells.push(c);
   }
+  $('#elo-board').classList.toggle('is-replying',eloReplyPending);
   $('#elo-board').replaceChildren(...cells);
 }
 function eloClick(i) {
-  if(eloResolved)return;
+  if(eloResolved||eloReplyPending)return;
   const moves=eloPosition.moves();
-  if(eloSelected>=0) {
-    const move=moves.find(m=>m.from===eloSelected&&m.to===i);
-    if(move){resolveEloMove(move);return;}
-  }
-  eloSelected=colorOf(eloPosition.board[i])===eloPosition.turn?i:-1;
+  if(eloSelected>=0&&eloTryMove(eloSelected,i))return;
+  eloSelected=colorOf(eloPosition.board[i])===eloUserSide?i:-1;
   renderEloBoard();
-  if(eloSelected>=0)$('#elo-board').querySelectorAll('[data-sq]').forEach(cell=>{
-    const sq=sqIndex(cell.dataset.sq);
-    if(moves.some(m=>m.from===eloSelected&&m.to===sq))cell.classList.add('dot');
-  });
+  if(eloSelected>=0)$('#elo-board').querySelectorAll('[data-sq]').forEach(cell=>{const to=sqIndex(cell.dataset.sq);if(moves.some(m=>m.from===eloSelected&&m.to===to))cell.classList.add('dot');});
+}
+function eloTryMove(from,to) {
+  const move=eloPosition.moves().find(m=>m.from===from&&m.to===to);
+  if(!move)return false;
+  resolveEloMove(move);return true;
 }
 function resolveEloMove(move) {
-  const answer=eloPosition.fromUci(eloPuzzle.move), correct=move.from===answer.from&&move.to===answer.to;
-  eloResolved=true; eloSelected=-1;
-  if(!eloUsedHint){eloEligible++;eloRatedRatings.push(eloPuzzle.rating);if(correct)eloScore++;}
-  const san=eloPosition.san(answer), after=eloPosition.play(answer);
-  eloPosition=after;
-  $('#elo-hint').hidden=true; $('#elo-next').hidden=false;
-  const isMate=after.inCheck()&&after.moves().length===0;
-  $('#elo-comment').textContent=correct
-    ? (eloUsedHint?'Good find. A hint was used, so this one does not count toward the estimate.':`Exactly — ${san}${isMate?' is checkmate':' wins material'}. Nicely spotted!`)
-    : `Not quite. The best move was ${san}${isMate?' for checkmate':''}. ${eloPuzzle.tip}`;
-  renderEloBoard();
+  if(eloResolved||eloReplyPending)return;
+  const wantedUci=eloPuzzle.moves[eloSolutionIndex],wanted=eloPosition.fromUci(wantedUci),before=eloPosition;
+  const san=before.san(move),correct=before.uci(move)===wantedUci;
+  eloSelected=-1;eloLastMove={from:move.from,to:move.to,result:correct?'good':'wrong'};
+  eloPosition=before.play(move);
+  if(!correct){
+    sound('lose');reactLilGhost('blunder');
+    const bestSan=before.san(wanted);
+    const reason=puzzleHints[eloPuzzle.theme]||'Look for a forcing move that wins material or improves your attack.';
+    setEloFeedback('wrong',`✕ Not quite. Your move ${san} is shown in red. The best move was ${bestSan}. ${eloUsedHint?'This hinted puzzle is not counted. ':''}${reason}`);
+    $('#elo-comment').textContent=`Keep the move in mind: ${bestSan} starts the ${puzzleThemeNames[eloPuzzle.theme]||'tactical'} idea.`;
+    finishEloPuzzle(false);renderEloBoard();return;
+  }
+  eloSolutionIndex++;
+  sound(move.captured?'capture':eloPosition.inCheck()?'check':'move');reactLilGhost('great');renderEloBoard();
+  if(eloSolutionIndex>=eloPuzzle.moves.length){finishEloPuzzle(true);return;}
+  continueEloLine();
 }
-function estimateElo() {
-  const target=(eloScore+.5)/(eloEligible+1), ratings=eloRatedRatings.length?eloRatedRatings:eloPuzzles.map(p=>p.rating);
-  let lo=400,hi=2800;
-  for(let i=0;i<36;i++){const mid=(lo+hi)/2,expected=ratings.reduce((sum,r)=>sum+1/(1+10**((r-mid)/400)),0)/ratings.length;if(expected<target)lo=mid;else hi=mid;}
-  return Math.round((lo+hi)/20)*10;
+function continueEloLine() {
+  if(eloResolved)return;
+  if(eloSolutionIndex>=eloPuzzle.moves.length){finishEloPuzzle(true);return;}
+  if(eloPosition.turn===eloUserSide){
+    const solvedSoFar=eloPuzzle.moves.slice(1,eloSolutionIndex).filter((_,i)=>i%2===0).length;
+    setEloFeedback('good',`✓ Correct — keep going. Find the next move in the line (${solvedSoFar+1} of ${Math.ceil((eloPuzzle.moves.length-1)/2)}).`);
+    $('#elo-comment').textContent='Nice find. Keep calculating before you move.';
+    return;
+  }
+  eloReplyPending=true;renderEloBoard();
+  const reply=eloPosition.fromUci(eloPuzzle.moves[eloSolutionIndex]);
+  setTimeout(()=>{
+    if(eloResolved)return;
+    const san=eloPosition.san(reply);eloPosition=eloPosition.play(reply);
+    eloLastMove={from:reply.from,to:reply.to,result:'reply'};eloSolutionIndex++;eloReplyPending=false;
+    sound(reply.captured?'capture':eloPosition.inCheck()?'check':'move');renderEloBoard();
+    if(eloSolutionIndex>=eloPuzzle.moves.length){finishEloPuzzle(true);return;}
+    setEloFeedback('good',`✓ Lil Ghost replies ${san}. Your move — find the next step.`);
+    $('#elo-comment').textContent='I made the forced reply. What is your follow-up?';
+  },480);
+}
+function finishEloPuzzle(solved) {
+  if(eloResolved)return;
+  eloResolved=true;eloReplyPending=false;
+  if(!eloUsedHint){eloEligible++;eloRatedRatings.push({rating:eloPuzzle.rating,rd:eloPuzzle.rd,solved});if(solved)eloScore++;}
+  $('#elo-hint').hidden=true;$('#elo-next').hidden=false;
+  $('#elo-next').textContent=eloIndex===eloPuzzles.length-1?'See estimate →':'Next puzzle →';
+  $('#elo-progress').textContent=`Puzzle ${eloIndex+1} of ${eloPuzzles.length} · ${eloScore} solved`;
+  if(solved){
+    sound('win');reactLilGhost('great');
+    setEloFeedback('good',eloUsedHint?'✓ Line solved. Your hint means this puzzle is not included in the estimate.':`✓ Full line solved on the first try! Rating ${eloPuzzle.rating} · ${puzzleThemeNames[eloPuzzle.theme]||'Tactics'}.`);
+    $('#elo-comment').textContent='Beautiful calculation! Want another position?';
+  } else {
+    setEloFeedback('wrong',$('#elo-feedback').textContent||'✕ Puzzle missed. Lil Ghost has marked your move in red.');
+    $('#elo-comment').textContent='That one got away. Take a breath and try the next position.';
+  }
+}
+function estimatePuzzleRating() {
+  const rated=eloRatedRatings,n=rated.length;
+  if(n<6)return null;
+  const scale=q=>Math.hypot(400,q.rd||80),prob=(skill,q)=>1/(1+10**((q.rating-skill)/scale(q)));
+  const prior={rating:1500,rd:80},priorN=2;
+  const target=rated.filter(x=>x.solved).length+priorN/2;
+  let lo=400,hi=3000;
+  for(let i=0;i<42;i++){const mid=(lo+hi)/2,expected=rated.reduce((sum,q)=>sum+prob(mid,q),0)+priorN*prob(mid,prior);if(expected<target)lo=mid;else hi=mid;}
+  const rating=Math.round((lo+hi)/20)*10;
+  let info=priorN*.25*(Math.LN10/scale(prior))**2;
+  for(const q of rated){const p=prob(rating,q);info+=p*(1-p)*(Math.LN10/scale(q))**2;}
+  const margin=Math.ceil(1.96/Math.sqrt(info)/50)*50;
+  return {rating,low:Math.max(400,rating-margin),high:Math.min(3000,rating+margin)};
 }
 function nextEloPuzzle() {
   if(eloIndex+1<eloPuzzles.length){eloIndex++;loadEloPuzzle();return;}
-  const accuracy=eloEligible?`${Math.round(eloScore/eloEligible*100)}% accuracy`:'No unhinted answers counted',rating=estimateElo();
+  const estimate=estimatePuzzleRating(),accuracy=eloEligible?Math.round(eloScore/eloEligible*100):null;
   $('#elo-progress').textContent='Challenge complete';
-  $('#elo-theme').textContent='YOUR RESULT'; $('#elo-rating').textContent='';
-  $('#elo-comment').textContent=`Lil Ghost reviewed ${eloPuzzles.length} puzzles. Your estimate is a starting point for fun.`;
+  $('#elo-theme').textContent='YOUR RESULT';$('#elo-rating').textContent='LICHESS PUZZLE SCALE';
+  $('#elo-comment').textContent=estimate?`Your result is based on ${eloEligible} unhinted puzzles. Lil Ghost estimates puzzle-solving strength, not your actual game rating.`:'Use fewer hints and complete at least six scored puzzles to get a rating estimate.';
   $('#elo-next').hidden=true;
-  const result=$('#elo-result'); result.hidden=false;
-  result.replaceChildren(el('strong',{textContent:`Estimated Elo: ${rating}`}),el('span',{textContent:`${eloScore} of ${eloEligible} unhinted puzzles solved on the first try · ${accuracy}`}),el('small',{textContent:'This quick estimate is based on a small puzzle sample. Play more games for a fuller picture.'}));
+  const result=$('#elo-result');result.hidden=false;result.replaceChildren(
+    el('strong',{textContent:estimate?`Estimated puzzle rating: ${estimate.rating}`:'Not enough scored puzzles'}),
+    el('span',{textContent:estimate?`Likely range ${estimate.low}–${estimate.high} · ${eloScore}/${eloEligible} correct · ${accuracy}% accuracy`:`${eloScore}/${eloEligible} unhinted puzzles correct`}),
+    el('small',{textContent:'Calculated from the actual Lichess puzzle ratings and your full-line results. Puzzle rating is only a rough proxy for playing Elo.'}));
+  setEloFeedback('good',estimate?'Challenge complete. Your estimate includes a range because 10–15 puzzles cannot give an exact rating.':'Challenge complete. The unhinted sample was too small for a useful estimate.');
+  sound('win');
 }
 $('#start-elo').onclick=startElo;
 $('#elo-back').onclick=showLibrary;
 $('#elo-next').onclick=nextEloPuzzle;
-$('#elo-hint').onclick=()=>{eloUsedHint=true;$('#elo-comment').textContent=eloPuzzle.tip;$('#elo-hint').disabled=true;};
+$('#elo-hint').onclick=()=>{
+  if(eloResolved)return;
+  eloUsedHint=true;$('#elo-hint').disabled=true;sound('move');
+  const hint=puzzleHints[eloPuzzle.theme]||'Look for a forcing move and calculate your opponent’s best reply.';
+  $('#elo-comment').textContent=hint;
+  setEloFeedback('info','Hint used — this puzzle will not count toward your rating estimate.');
+};
 
 // ---------- events ----------
 $('#form').onsubmit = e => { e.preventDefault(); summon($('#site').value, $('#user').value.trim()); };
@@ -517,3 +593,4 @@ library = await cache.get('ghosts') || {};
 $('#mute').textContent = muted ? '🔇' : '🔊';
 $('#mute').setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
 showLibrary();
+setupLilGhost();

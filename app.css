@@ -108,3 +108,16 @@ body.analysis-open #lil-ghost{display:none}
 .ad-slot-banner{width:min(728px,calc(100% - 28px));min-height:112px;margin:0 auto 26px}
 .ad-slot-banner .ad-slot-placeholder{min-height:72px}
 @media(max-width:700px){.ad-slot-feature{width:100%;min-height:112px;padding:8px}.ad-slot-feature .ad-slot-placeholder{flex-direction:row;flex-wrap:wrap;align-content:center;column-gap:5px;row-gap:2px}.ad-slot-feature .ad-slot-placeholder strong{font-size:11px}.ad-slot-banner{width:calc(100% - 8px);min-height:106px;margin-bottom:20px}.ad-slot-banner .ad-slot-placeholder{min-height:68px}}
+
+/* Clear puzzle feedback, actual move highlighting, and visible Lil Ghost affordance */
+.elo-feedback{margin:10px auto 0;padding:10px 12px;max-width:520px;border:1px solid #ffffff20;border-radius:8px;background:#ffffff08;color:#e5e2dc;font-size:11px;line-height:1.5}
+.elo-feedback.good{border-color:#81b64c72;background:#81b64c16;color:#d4edba}
+.elo-feedback.wrong{border-color:#e5797075;background:#e5797018;color:#ffc2bb}
+.elo-feedback.info{border-color:#d6bd7070;background:#d6bd7014;color:#eedda5}
+.elo-board .sq.elo-good{box-shadow:inset 0 0 0 100px #81b64c78}
+.elo-board .sq.elo-wrong{box-shadow:inset 0 0 0 100px #da655d85}
+.elo-board .sq.elo-reply{box-shadow:inset 0 0 0 100px #eaca5d65}
+.elo-board .pc{animation:elo-piece-arrive .18s ease-out}
+.elo-board.is-replying{pointer-events:none;opacity:.88}
+@keyframes elo-piece-arrive{from{scale:.72;opacity:.55}to{scale:1;opacity:1}}
+.lil-ghost-floater>small{margin-top:-1px;color:#a6b99b;font:7px var(--mono);letter-spacing:.01em}

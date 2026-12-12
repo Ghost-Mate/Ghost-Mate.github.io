@@ -48,9 +48,11 @@ The page is static; no application server or build step is required.
 
 ## Guess your Elo
 
-The challenge presents 10 or 15 positions from the app's small tactical puzzle set. It includes mating patterns, knight and queen forks, and positions where a major piece can be won. Only a correct first attempt counts; using a hint removes that puzzle from the scored sample. The result shows the percentage solved among unhinted puzzles and an Elo style estimate adjusted for their labeled difficulty.
+The challenge draws 10 or 15 distinct positions from a curated pool of 48 multi-move puzzles from the Lichess puzzle database. The positions span puzzle ratings from roughly 900 to 2,600 and include forks, pins, sacrifices, defensive moves, and mating lines. The first move is an opponent setup move; you solve the full forced line. Your move appears on the board immediately, with clear correct/incorrect feedback and sound.
 
-This is a small, informal feature, not a standardized rating test. Puzzle selection and difficulty labels are curated for the app and do not produce an official Chess.com, FIDE, or US Chess rating.
+The estimate uses the puzzles’ published ratings and rating deviations with your full-line results. Hints remove that puzzle from the scored sample. The result reports accuracy and a likely rating range. This estimates puzzle-solving strength on the Lichess puzzle scale; it is not a reliable substitute for a rapid or blitz game rating.
+
+Puzzle positions, ratings, themes, and solution lines are from the [Lichess open puzzle database](https://database.lichess.org/#puzzles), released under CC0. The sample is curated for variety and includes popularity and rating filters.
 
 ## Project structure
 
