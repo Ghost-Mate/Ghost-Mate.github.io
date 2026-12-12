@@ -9,17 +9,95 @@ const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
-let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = false, audio, spotArrow = null, lastPlayerMove = '';
-const pos = () => hist.at(-1).pos;
+let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisPosition = -1;
+const pos = () => hist[analysisPosition >= 0 ? analysisPosition : hist.length - 1].pos;
 
-function beep(...notes) {
+function sound(kind = 'move') {
   if (muted) return;
-  audio ||= new AudioContext();
-  notes.forEach((f, i) => {
-    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .09;
-    o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .12);
-    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .12);
-  });
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const presets = {
+      move: [[520, .055, 'sine'], [760, .035, 'sine']], capture: [[360, .09, 'triangle'], [220, .07, 'sine']],
+      check: [[660, .07, 'sine'], [880, .09, 'sine']], summon: [[523, .10, 'sine'], [659, .10, 'sine'], [784, .17, 'sine']],
+      win: [[523, .12, 'sine'], [659, .12, 'sine'], [784, .12, 'sine'], [1047, .26, 'sine']],
+      lose: [[392, .13, 'triangle'], [294, .16, 'triangle'], [220, .24, 'sine']]
+    };
+    let at = audio.currentTime;
+    for (const [hz, length, wave] of presets[kind] || presets.move) {
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      osc.type = wave; osc.frequency.setValueAtTime(hz, at); osc.frequency.exponentialRampToValueAtTime(hz * .94, at + length);
+      gain.gain.setValueAtTime(.0001, at); gain.gain.exponentialRampToValueAtTime(.075, at + .012);
+      gain.gain.exponentialRampToValueAtTime(.0001, at + length);
+      osc.connect(gain).connect(audio.destination); osc.start(at); osc.stop(at + length + .015);
+      at += length * .72;
+    }
+  } catch { /* Audio is a graceful enhancement on devices that block Web Audio. */ }
+}
+function avatarNode(g, className = 'profile-avatar') {
+  const initial = (g.name || g.user || '?').trim().slice(0, 1).toUpperCase();
+  const node = el('span', { className, textContent: initial, title: `${g.name || g.user} profile picture` });
+  if (g.avatar) {
+    const img = el('img', { src: g.avatar, alt: `${g.name || g.user} profile picture`, loading: 'lazy', referrerPolicy: 'no-referrer' });
+    img.onerror = () => { img.remove(); node.textContent = initial; }; node.replaceChildren(img);
+  }
+  return node;
+}
+const evalCp = score => score?.mate !== undefined ? Math.sign(score.mate) * 10000 : score?.cp || 0;
+const evalLabel = score => score?.mate !== undefined ? `M${Math.abs(score.mate)}` : `${score?.cp > 0 ? '+' : ''}${(score?.cp / 100 || 0).toFixed(1)}`;
+function moveGrade(loss, matchesBest) {
+  if (matchesBest) return ['Best', 'best'];
+  if (loss < 15) return ['Excellent', 'excellent'];
+  if (loss < 40) return ['Good', 'good'];
+  if (loss < 80) return ['Inaccuracy', 'inaccuracy'];
+  if (loss < 180) return ['Mistake', 'mistake'];
+  return ['Blunder', 'blunder'];
+}
+function addAnalysisRow(index, result) {
+  const before = hist[index].pos, played = hist[index].last, mover = before.turn;
+  const san = sans[index]?.replace(/^\d+\.\s*/, '') || before.san(played);
+  const nextScore = evalCp(result.after), oldScore = evalCp(result.before), loss = Math.max(0, mover === 'w' ? oldScore - nextScore : nextScore - oldScore);
+  const pv = result.before?.pv?.[0], bestMove = pv && before.fromUci(pv), matched = bestMove && before.uci(bestMove) === before.uci(played);
+  const [grade, gradeClass] = moveGrade(loss, matched);
+  const moveNo = before.full + (mover === 'b' ? '…' : '.');
+  const alternative = bestMove && !matched ? `Best: ${before.san(bestMove)}` : '';
+  return el('li', { className: `analysis-move ${gradeClass}`, dataset: { position: String(index + 1) }, role: 'button', tabIndex: 0, ariaLabel: `Review move ${moveNo} ${san}: ${grade}` },
+    el('span', { className: 'analysis-number', textContent: moveNo }),
+    el('span', { className: 'analysis-san', textContent: san }),
+    el('span', { className: 'analysis-eval', textContent: evalLabel(result.after) }),
+    el('span', { className: `analysis-grade ${gradeClass}`, textContent: grade }),
+    el('small', { className: 'analysis-alternative', textContent: alternative }));
+}
+async function analyseGame() {
+  if (analysisTask || !hist?.length) return analysisTask;
+  const list = $('#analysis-moves'), status = $('#analysis-status'), summary = $('#analysis-summary');
+  const button = $('#analyse'); button.disabled = true; list.replaceChildren(); summary.hidden = true;
+  status.textContent = `Analysing ${sans.length} moves…`;
+  analysisTask = (async () => {
+    try {
+      const evaluations = [];
+      for (let i = 0; i < hist.length; i++) {
+        status.textContent = `Analysing position ${i + 1} of ${hist.length}…`;
+        const r = await think(hist[i].pos, 11, 180);
+        evaluations.push(r?.lines?.[0] || { score: { cp: 0 }, pv: [] });
+      }
+      const counts = { Inaccuracy: 0, Mistake: 0, Blunder: 0 };
+      const rows = [];
+      for (let i = 0; i < sans.length; i++) {
+        const row = addAnalysisRow(i, { before: evaluations[i], after: evaluations[i + 1] });
+        const grade = row.querySelector('.analysis-grade').textContent;
+        if (counts[grade] !== undefined) counts[grade]++;
+        rows.push(row);
+      }
+      list.replaceChildren(...rows);
+      summary.hidden = false;
+      summary.textContent = `${counts.Inaccuracy} inaccuracies · ${counts.Mistake} mistakes · ${counts.Blunder} blunders`;
+      status.textContent = 'Analysis complete. Scores are shown from White’s perspective.';
+    } catch (e) {
+      status.textContent = `Analysis stopped: ${e.message}`;
+    } finally { button.disabled = false; analysisTask = null; }
+  })();
+  return analysisTask;
 }
 function confetti() {
   if (calm) return;
@@ -47,7 +125,7 @@ function showLibrary() {
   const cards = Object.values(library).map(g => {
     const first = Object.entries(g.book[new Chess().key()]?.m || {}).sort((a, b) => b[1] - a[1])[0];
     const fav = first ? new Chess().san(new Chess().fromUci(first[0])) : '–';
-    return el('div', { className: 'card' }, el('div', { className: 'big', textContent: '👻' }), el('b', { textContent: `${g.name} · ${g.rating}` }),
+    return el('div', { className: 'card' }, avatarNode(g), el('b', { className: 'profile-name', textContent: `${g.name} · ${g.rating}` }),
       el('p', { textContent: `${g.site === 'lichess' ? 'Lichess' : 'Chess.com'} · learned from ${g.games} games` }),
       el('p', { textContent: `Scores ${pct(g.tally.w)} as White, ${pct(g.tally.b)} as Black · opens with ${fav}` }),
       el('p', { textContent: `You: ${g.record.w} wins · ${g.record.l} losses · ${g.record.d} draws` }),
@@ -62,7 +140,7 @@ async function summon(site, user) {
   try {
     const g = await buildGhost(site, user, t => { $('#status').textContent = t; });
     g.record = library[g.id]?.record || g.record;
-    library[g.id] = g; await save(); $('#status').textContent = `${g.name}'s GhostMate is ready!`; beep(523, 659, 784); showLibrary();
+    library[g.id] = g; await save(); $('#status').textContent = `${g.name}'s GhostMate is ready!`; sound('summon'); showLibrary();
   } catch (e) { $('#status').textContent = e.message; }
   button.disabled = false;
 }
@@ -84,6 +162,8 @@ const win = score => {
 function newGame(g, color) {
   ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
   $('#home').hidden = true; $('#play').hidden = false; $('#share').hidden = true; $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
+  $('#analyse').hidden = true; $('#analyse').disabled = false; $('#analysis-panel').hidden = true; $('#analysis-moves').replaceChildren(); $('#analysis-status').textContent = 'Reviewing the game with Stockfish.'; analysisTask = null; analysisPosition = -1;
+  const opponentAvatar = avatarNode(g, 'avatar ghost-avatar'); opponentAvatar.id = 'ghost-avatar'; $('#ghost-avatar').replaceWith(opponentAvatar);
   say(any([`Hey, it’s me. Let’s see if you know ${g.name} as well as you think.`, 'Ready for a rematch? I’ve been studying.', 'I remember how your games usually go. Surprise me.']));
   next();
 }
@@ -95,11 +175,11 @@ function status() {
   return '';
 }
 function finish(result) {
-  over = result; round++; $('#share').hidden = false;
+  over = result; round++; $('#share').hidden = false; $('#analyse').hidden = false;
   ghost.record[{ won: 'w', lost: 'l', draw: 'd' }[result]]++; save();
   say({ won: 'You got me this time. I’m absolutely telling your friend. 😅', lost: 'That felt familiar. Want to run it back? 😏', draw: 'A draw? Neither of us gets bragging rights. Rematch? 🤝' }[result]);
   $('#advice').textContent = { won: '🏆 You won!', lost: 'You lost. Press Take back to find the turning point.', draw: 'Draw.' }[result];
-  if (result === 'won') { confetti(); beep(523, 659, 784, 1046); } else beep(330, 220);
+  if (result === 'won') { confetti(); sound('win'); } else sound(result === 'lost' ? 'lose' : 'move');
   render();
 }
 async function next() {
@@ -133,7 +213,7 @@ function apply(m) {
   const p = pos();
   sans.push((p.turn === 'w' ? p.full + '. ' : '') + p.san(m));
   hist.push({ pos: p.play(m), last: m });
-  beep(m.captured ? 150 : 240); if (pos().inCheck()) beep(440, 330);
+  sound(m.captured ? 'capture' : 'move'); if (pos().inCheck()) sound('check');
 }
 async function userMove(m) {
   const before = pos(), was = best, san = before.san(m);
@@ -206,7 +286,7 @@ function click(i) {
 // ---------- events ----------
 $('#form').onsubmit = e => { e.preventDefault(); summon($('#site').value, $('#user').value.trim()); };
 $('#logo').onclick = $('#back').onclick = showLibrary;
-$('#mute').onclick = () => { muted = !muted; $('#mute').textContent = muted ? '🔇' : '🔊'; };
+$('#mute').onclick = () => { muted = !muted; localStorage.setItem('ghostmate-muted', String(muted)); $('#mute').textContent = muted ? '🔇' : '🔊'; $('#mute').setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound'); };
 $('#coach').onchange = () => { $('#advice').textContent = ''; if (!over && pos().turn === me) next(); else render(); };
 async function help(full) {
   const p = pos(), id = round;
@@ -221,9 +301,13 @@ async function help(full) {
 }
 $('#hint').onclick = () => help(false);
 $('#show').onclick = () => help(true);
+$('#analyse').onclick = () => { $('#analysis-panel').hidden = false; analysisPosition = -1; render(); analyseGame(); };
+$('#close-analysis').onclick = () => { $('#analysis-panel').hidden = true; analysisPosition = -1; render(); };
+$('#analysis-moves').onclick = e => { const row = e.target.closest('[data-position]'); if (!row) return; analysisPosition = +row.dataset.position; render(); $('#analysis-moves').querySelectorAll('.selected-analysis-move').forEach(x => x.classList.remove('selected-analysis-move')); row.classList.add('selected-analysis-move'); };
+$('#analysis-moves').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const row = e.target.closest('[data-position]'); if (row) { e.preventDefault(); row.click(); } } };
 $('#undo').onclick = () => {
   if (hist.length < 2) return;
-  if (over) { ghost.record[{ won: 'w', lost: 'l', draw: 'd' }[over]]--; save(); }
+  if (over) { ghost.record[{ won: 'w', lost: 'l', draw: 'd' }[over]]--; save(); $('#analyse').hidden = true; $('#analysis-panel').hidden = true; analysisTask = null; analysisPosition = -1; }
   do { hist.pop(); sans.pop(); } while (hist.length > 1 && pos().turn !== me);
   over = ''; $('#share').hidden = true; $('#advice').textContent = ''; next();
 };
@@ -238,5 +322,7 @@ $('#share').onclick = async () => {
   } catch {}
 };
 library = await cache.get('ghosts') || {};
+$('#mute').textContent = muted ? '🔇' : '🔊';
+$('#mute').setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
 showLibrary();
 

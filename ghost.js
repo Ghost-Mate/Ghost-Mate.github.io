@@ -69,7 +69,19 @@ export async function buildGhost(site, user, say, max = 300) {
   }
   memo.clear();
   const recent = games.filter(g => g.rating).slice(0, 30);
-  return { id: `${site}:${user.toLowerCase()}`, site, user, name: games[0].name, games: games.length, book, tally,
+  let avatar = '';
+  try {
+    const profileUrl = site === 'chesscom'
+      ? `https://api.chess.com/pub/player/${encodeURIComponent(user.trim().toLowerCase())}`
+      : `https://lichess.org/api/user/${encodeURIComponent(user.trim())}`;
+    const response = await fetch(profileUrl, { signal: AbortSignal.timeout(8000) });
+    if (response.ok) {
+      const profile = await response.json();
+      const candidate = site === 'chesscom' ? profile.avatar : profile.profile?.picture;
+      if (typeof candidate === 'string' && /^https:\/\//i.test(candidate)) avatar = candidate;
+    }
+  } catch { /* A profile picture is optional; the initials avatar is the fallback. */ }
+  return { id: `${site}:${user.toLowerCase()}`, site, user, name: games[0].name, avatar, games: games.length, book, tally,
     rating: Math.round(recent.reduce((s, g) => s + g.rating, 0) / recent.length) || 1200, record: { w: 0, l: 0, d: 0 } };
 }
 
@@ -97,3 +109,4 @@ export function weakSpots(ghost, pos) {
     .filter(x => x.e && x.e.n >= 3 && x.e.s / x.e.n < .45)
     .sort((a, b) => a.e.s / a.e.n - b.e.s / b.e.n || b.e.n - a.e.n).slice(0, 3);
 }
+
