@@ -11,8 +11,8 @@ const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
-let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null;
-let eloPuzzles = [], eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false, eloUserSide = 'w', eloSolutionIndex = 1, eloLastMove = null, eloReplyPending = false, eloBestArrow = null;
+let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisRun = 0, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null;
+let eloPuzzles = [], eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false, eloUserSide = 'w', eloSolutionIndex = 1, eloLastMove = null, eloReplyPending = false, eloBestArrow = null, eloPointerDrag = null, eloIgnoreClickUntil = 0, gamePointerDrag = null, gameIgnoreClickUntil = 0, gameFocusSquare = -1, eloFocusSquare = -1;
 const pos = () => analysisPosition >= 0 && reviewPositions ? reviewPositions[analysisPosition] : hist[hist.length - 1].pos;
 
 function sound(kind = 'move') {
@@ -121,9 +121,10 @@ function selectAnalysisPly(ply) {
     if (active) row.scrollIntoView({ block: 'nearest' });
   });
 }
+function cancelAnalysis(){analysisRun++;if(analysisTask){try{engine?.stop();}catch{}analysisTask=null;$('#analyse').disabled=false;}}
 async function analyseGame() {
   if (analysisTask || !hist?.length) return analysisTask;
-  const list = $('#analysis-moves'), status = $('#analysis-status'), summary = $('#analysis-summary');
+  const runId=++analysisRun,list = $('#analysis-moves'), status = $('#analysis-status'), summary = $('#analysis-summary');
   const button = $('#analyse'); button.disabled = true; list.replaceChildren(); summary.hidden = true;
   status.textContent = `Preparing review of ${sans.length} moves…`;
   analysisTask = (async () => {
@@ -141,8 +142,10 @@ async function analyseGame() {
           continue;
         }
         const r = await think(position, 14, 450);
+        if(runId!==analysisRun)return;
         evaluations.push(r || { depth: 0, lines: [{ score: { cp: 0 }, pv: [] }] });
       }
+      if(runId!==analysisRun)return;
       analysisEvaluations = evaluations;
       analysisReview = classifyReview(review, evaluations, openings);
       const rows = analysisReview.moves.map((_, i) => addAnalysisRow(i, analysisReview));
@@ -159,9 +162,8 @@ async function analyseGame() {
       status.textContent = `Analysis complete at depth ${Math.max(...evaluations.map(e => e.depth || 0))}. Choose a move, use the arrows, or tap the graph to review it on the board.`;
       renderAnalysisGraph(); selectAnalysisPly(review.positions.length - 1);
     } catch (e) {
-      console.error('GhostMate analysis failed', e);
-      status.textContent = `Analysis stopped: ${e.message}`;
-    } finally { button.disabled = false; analysisTask = null; }
+      if(runId===analysisRun){console.error('GhostMate analysis failed', e);status.textContent = `Analysis stopped: ${e.message}`;}
+    } finally { if(runId===analysisRun){button.disabled=false;analysisTask=null;} }
   })();
   return analysisTask;
 }
@@ -187,7 +189,7 @@ function playerMoveComment(m, before, after, san) {
 const save = () => cache.set('ghosts', library);
 const pct = ([s, n]) => n ? Math.round(s / n * 100) + '%' : '–';
 function showLibrary() {
-  round++; document.body.classList.remove('analysis-open'); $('#home').hidden = false; $('#play').hidden = true; $('#elo-mode').hidden = true; $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize')));
+  cancelAnalysis();round++; document.body.classList.remove('analysis-open'); $('#home').hidden = false; $('#play').hidden = true; $('#elo-mode').hidden = true; $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize')));
   const cards = Object.values(library).map(g => {
     const first = Object.entries(g.book[new Chess().key()]?.m || {}).sort((a, b) => b[1] - a[1])[0];
     const fav = first ? new Chess().san(new Chess().fromUci(first[0])) : '–';
@@ -199,7 +201,7 @@ function showLibrary() {
       el('div', { className: 'row' }, el('button', { textContent: '🔄 Update', onclick: () => summon(g.site, g.user) }),
         el('button', { textContent: '🗑 Delete', onclick: () => { if (confirm(`Delete ${g.name}'s ghost?`)) { delete library[g.id]; save(); showLibrary(); } } })));
   });
-  $('#library').replaceChildren(...(cards.length ? cards : [el('p', { textContent: 'Your collection is empty. Make your first GhostMate above!' })]));
+  $('#library').replaceChildren(...(cards.length ? cards : [el('div',{className:'empty-state'},el('span',{className:'empty-state-mark','aria-hidden':'true',textContent:'♟'}),el('h3',{textContent:'Your collection starts here.'}),el('p',{textContent:'Enter a public Chess.com or Lichess username above. GhostMate learns from their recent standard games and keeps the profile in this browser.'}),el('small',{textContent:'No account or private game access required.'}))]));
 }
 async function summon(site, user) {
   const button = $('#form button'); button.disabled = true;
@@ -227,7 +229,7 @@ const win = score => {
 
 // ---------- game ----------
 function newGame(g, color) {
-  ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
+  cancelAnalysis();ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
   document.body.classList.remove('analysis-open'); $('#home').hidden = true; $('#elo-mode').hidden = true; $('#play').hidden = false; $('#play').classList.remove('analysis-review-mobile'); $('#share').hidden = true; requestAnimationFrame(() => dispatchEvent(new Event('resize'))); $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
   $('#analyse').hidden = true; $('#analyse').disabled = false; $('#analysis-panel').hidden = true; $('#analysis-moves').replaceChildren(); $('#analysis-status').textContent = 'Reviewing the game with Stockfish.'; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null;
   const opponentAvatar = avatarNode(g, 'avatar ghost-avatar'); opponentAvatar.id = 'ghost-avatar'; $('#ghost-avatar').replaceWith(opponentAvatar);
@@ -262,7 +264,7 @@ async function next() {
       if (!m) {
         const r = await think(p, ghostDepth(ghost.rating), 1500);
         if (id !== round || !r) return;
-        m = p.fromUci(pickLine(r.lines, ghost.rating, p.turn).pv[0]);
+        const chosen=pickLine(r.lines,ghost.rating,p.turn),uci=chosen?.pv?.[0];m=typeof uci==='string'?p.fromUci(uci):null;if(!m)throw new Error('The chess engine did not return a legal reply. Please try the move again.');
       }
       if (p.inCheck()) say(any(['Had to get my king out of trouble. Nice try.', 'That check made me think. Here’s my answer.', 'You nearly had me there. Nearly.']));
       else if (m.captured) say(any([`I’ll take that ${pieceName(m.captured)}, thanks.`, `That ${pieceName(m.captured)} was looking lonely.`, `You left your ${pieceName(m.captured)} open. I noticed.`]));
@@ -308,8 +310,12 @@ function render() {
   const cells = [];
   for (let k = 0; k < 64; k++) {
     const i = me === 'w' ? k : 63 - k, piece = p.board[i];
-    const c = el('div', { className: 'sq' + ((i % 8 + (i >> 3)) % 2 ? '' : ' l'), onclick: () => click(i) });
-    c.dataset.sq = sqName(i);
+    const c = el('div', { className: 'sq' + ((i % 8 + (i >> 3)) % 2 ? '' : ' l')+(i===gameFocusSquare?' keyboard-focus':''), role:'gridcell',tabIndex:-1,ariaLabel:`${sqName(i)} ${piece?piece.toUpperCase():'empty'}`,onclick:()=>{if(performance.now()>=gameIgnoreClickUntil)click(i);}});
+    c.dataset.sq = sqName(i);c.id='game-square-'+sqName(i);
+    c.onpointerdown=e=>{if(e.button!==0||!piece||colorOf(piece)!==me||p.turn!==me||over||analysisPosition>=0)return;gamePointerDrag={id:e.pointerId,from:i,cell:c,x:e.clientX,y:e.clientY,moved:false};c.setPointerCapture(e.pointerId);};
+    c.onpointermove=e=>{const d=gamePointerDrag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>6)d.moved=true;if(d.moved){const pc=d.cell.querySelector('.pc');if(pc){pc.style.transform=`translate(${dx}px,${dy}px) scale(1.12)`;pc.style.zIndex='5';}}};
+    c.onpointerup=e=>{const d=gamePointerDrag;if(!d||d.id!==e.pointerId)return;gamePointerDrag=null;if(!d.moved)return;gameIgnoreClickUntil=performance.now()+350;const pc=d.cell.querySelector('.pc');if(pc){pc.style.transform='';pc.style.zIndex='';}const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-sq]');selected=d.from;if(target&&$('#board').contains(target))click(sqIndex(target.dataset.sq));else render();};
+    c.onpointercancel=()=>{if(gamePointerDrag?.cell===c){gamePointerDrag=null;render();}};
     if (last && (i === last.from || i === last.to)) c.classList.add('last');
     if (i === selected) c.classList.add('sel');
     if (targets.includes(i)) c.classList.add('dot');
@@ -317,7 +323,7 @@ function render() {
     if (piece) c.append(el('span', { className: 'pc ' + colorOf(piece), innerHTML: pieceSvg(piece) }));
     cells.push(c);
   }
-  $('#board').replaceChildren(...cells);
+  $('#board').replaceChildren(...cells);if(gameFocusSquare>=0)$('#board').setAttribute('aria-activedescendant','game-square-'+sqName(gameFocusSquare));
   $('#arrows').replaceChildren();
   if (spotArrow) arrow(spotArrow);
   $('#turn').textContent = `${me === 'w' ? 'WHITE' : 'BLACK'} · ${over ? 'GAME OVER' : p.turn === me ? 'YOUR TURN' : 'GHOST THINKING'}`;
@@ -326,6 +332,7 @@ function render() {
   renderSpots();
 }
 function arrow(uci) {
+  if(typeof uci!=='string'||!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)||!pos().fromUci(uci))return;
   const xy = s => { const i = me === 'w' ? sqIndex(s) : 63 - sqIndex(s); return [i % 8 + .5, (i >> 3) + .5]; };
   const [x1, y1] = xy(uci.slice(0, 2)), [x2, y2] = xy(uci.slice(2, 4));
   const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d, bx = x2 - ux * .4, by = y2 - uy * .4;
@@ -342,7 +349,7 @@ function renderSpots() {
   for (const { m, e } of spots) box.append(el('div', { className: 'row' }, el('button', { textContent: `${p.san(m)} → they score only ${pct([e.s, e.n])} (${e.n} games)`, onclick: () => { spotArrow = p.uci(m); render(); } })));
 }
 function click(i) {
-  const p = pos();
+  const p = pos();gameFocusSquare=i;
   if (over || p.turn !== me) return;
   const m = selected >= 0 && p.moves().find(x => x.from === selected && x.to === i); // promotes to a queen
   if (m) { playerMoveComment(m, p, p.play(m), p.san(m)); return userMove(m); }
@@ -401,8 +408,11 @@ function setupLilGhost() {
 const puzzleThemeNames={fork:'Fork',pin:'Pin',sacrifice:'Sacrifice',discoveredAttack:'Discovered attack',hangingPiece:'Hanging piece',trappedPiece:'Trapped piece',defensiveMove:'Defensive move',deflection:'Deflection',intermezzo:'Intermezzo',attraction:'Attraction',clearance:'Clearance',capturingDefender:'Remove the defender',backRankMate:'Back-rank mate',mateIn2:'Mate in two',mateIn3:'Mate in three',skewer:'Skewer',xRayAttack:'X-ray attack',doubleCheck:'Double check',quietMove:'Quiet move',promotion:'Promotion',smotheredMate:'Smothered mate',exposedKing:'Exposed king',kingsideAttack:'King attack',advancedPawn:'Advanced pawn'};
 const puzzleHints={fork:'Look for one move that attacks two valuable targets.',pin:'Can a piece attack through a more valuable piece?',sacrifice:'Consider giving material to open lines toward the king.',discoveredAttack:'Move one piece to uncover an attack from another.',hangingPiece:'Check which enemy piece is least protected.',trappedPiece:'Look for a piece with very few safe squares.',defensiveMove:'Find the move that stops the opponent’s threat first.',deflection:'Can you lure a defender away from its duty?',intermezzo:'Look for a forcing move before the obvious recapture.',attraction:'Can you draw the king or a defender onto a vulnerable square?',clearance:'Which piece should move to open a line?',capturingDefender:'Can you remove the piece protecting the target?',backRankMate:'Check the king’s escape squares on the back rank.',mateIn2:'Look for a forcing check that limits every reply.',mateIn3:'Start with checks and keep the king boxed in.',skewer:'Can you attack a valuable piece behind another one?',xRayAttack:'Look through the front piece to the target behind it.',doubleCheck:'A double check can force the king to move.',quietMove:'Check for a calm move that creates a hard-to-answer threat.',promotion:'Can a pawn advance with a promotion threat?',smotheredMate:'The king may be trapped by its own pieces.',exposedKing:'Find a forcing way to expose the king.',kingsideAttack:'Look for a forcing line near the enemy king.',advancedPawn:'Can the passed pawn become decisive?'};
 function chooseEloPuzzles(count) {
-  const sorted=[...puzzles].sort((a,b)=>a.rating-b.rating),picked=[];
-  for(let i=0;i<count;i++){const start=Math.floor(i*sorted.length/count),end=Math.max(start+1,Math.floor((i+1)*sorted.length/count)),band=sorted.slice(start,end);picked.push(band[Math.random()*band.length|0]);}
+  const sorted=[...puzzles].sort((a,b)=>a.rating-b.rating);let recent=[];
+  try{recent=JSON.parse(localStorage.getItem('ghostmate-recent-puzzles')||'[]');if(!Array.isArray(recent))recent=[];}catch{}
+  const available=sorted.filter(p=>!recent.includes(p.id)),pool=available.length>=count?available:sorted,picked=[];
+  for(let i=0;i<count;i++){const start=Math.floor(i*pool.length/count),end=Math.max(start+1,Math.floor((i+1)*pool.length/count)),band=pool.slice(start,end);picked.push(band[Math.random()*band.length|0]);}
+  try{localStorage.setItem('ghostmate-recent-puzzles',JSON.stringify([...recent,...picked.map(p=>p.id)].slice(-15)));}catch{}
   return picked;
 }
 function setEloFeedback(kind,message) {
@@ -419,7 +429,7 @@ function loadEloPuzzle() {
   const base=new Chess(eloPuzzle.fen),setup=base.fromUci(eloPuzzle.moves[0]);
   if(!setup)throw new Error('This puzzle has an invalid setup move.');
   eloPosition=base.play(setup);eloUserSide=eloPosition.turn;eloSolutionIndex=1;
-  eloSelected=-1;eloResolved=false;eloUsedHint=false;eloLastMove={from:setup.from,to:setup.to,result:'reply'};eloReplyPending=false;eloBestArrow=null;
+  eloSelected=-1;eloResolved=false;eloUsedHint=false;eloLastMove={from:setup.from,to:setup.to,result:'reply'};eloReplyPending=false;eloBestArrow=null;eloFocusSquare=eloPosition.board.findIndex(p=>p&&colorOf(p)===eloUserSide);
   $('#elo-progress').textContent=`Puzzle ${eloIndex+1} of ${eloPuzzles.length} · ${eloScore} solved`;
   $('#elo-theme').textContent='TACTICAL POSITION';$('#elo-rating').textContent='RATED PUZZLE';
   $('#elo-comment').textContent=`Find the full best line. You play as ${eloUserSide==='w'?'White':'Black'}. Drag a piece or tap it, then choose its destination.`;
@@ -431,18 +441,21 @@ function renderEloBoard() {
   const p=eloPosition,cells=[]; $('#elo-board').dataset.puzzleId=eloPuzzle.id; $('#elo-board').dataset.step=String(eloSolutionIndex);
   for(let k=0;k<64;k++){
     const i=eloUserSide==='w'?k:63-k,piece=p.board[i],own=piece&&colorOf(piece)===eloUserSide;
-    const c=el('div',{className:'sq'+((i%8+(i>>3))%2?'':' l'),role:'gridcell',tabIndex:0,ariaLabel:`${sqName(i)} ${piece?piece.toUpperCase():'empty'}`,onclick:()=>eloClick(i),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();eloClick(i);}}});
-    c.dataset.sq=sqName(i);
+    const c=el('div',{className:'sq'+((i%8+(i>>3))%2?'':' l')+(i===eloFocusSquare?' keyboard-focus':''),role:'gridcell',tabIndex:-1,ariaLabel:`${sqName(i)} ${piece?piece.toUpperCase():'empty'}`,onclick:()=>{if(performance.now()>=eloIgnoreClickUntil)eloClick(i);} });
+    c.dataset.sq=sqName(i);c.id='elo-square-'+sqName(i);
     if(i===eloSelected)c.classList.add('sel');
     if(eloLastMove&&(i===eloLastMove.from||i===eloLastMove.to))c.classList.add('elo-'+eloLastMove.result);
-    if(own&&!eloResolved){c.draggable=true;c.ondragstart=e=>{eloSelected=i;e.dataTransfer?.setData('text/plain',sqName(i));};}
-    c.ondragover=e=>e.preventDefault();
-    c.ondrop=e=>{e.preventDefault();const from=e.dataTransfer?.getData('text/plain');if(from)eloTryMove(sqIndex(from),i);};
+    if(own&&!eloResolved&&!eloReplyPending){
+      c.onpointerdown=e=>{if(e.button!==0)return;eloPointerDrag={id:e.pointerId,from:i,cell:c,x:e.clientX,y:e.clientY,moved:false};c.setPointerCapture(e.pointerId);};
+      c.onpointermove=e=>{const d=eloPointerDrag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>6)d.moved=true;if(d.moved){const pc=d.cell.querySelector('.pc');if(pc){pc.style.transform=`translate(${dx}px,${dy}px) scale(1.12)`;pc.style.zIndex='5';}}};
+      c.onpointerup=e=>{const d=eloPointerDrag;if(!d||d.id!==e.pointerId)return;eloPointerDrag=null;if(!d.moved)return;eloIgnoreClickUntil=performance.now()+350;const pc=d.cell.querySelector('.pc');if(pc){pc.style.transform='';pc.style.zIndex='';}const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-sq]');if(target&&$('#elo-board').contains(target)&&eloTryMove(d.from,sqIndex(target.dataset.sq)))return;eloSelected=-1;eloClick(d.from);};
+      c.onpointercancel=()=>{if(eloPointerDrag?.cell===c){eloPointerDrag=null;eloSelected=-1;renderEloBoard();}};
+    }
     if(piece)c.append(el('span',{className:'pc '+colorOf(piece),innerHTML:pieceSvg(piece)}));
     cells.push(c);
   }
   $('#elo-board').classList.toggle('is-replying',eloReplyPending);
-  $('#elo-board').replaceChildren(...cells);
+  $('#elo-board').replaceChildren(...cells);if(eloFocusSquare>=0)$('#elo-board').setAttribute('aria-activedescendant','elo-square-'+sqName(eloFocusSquare));
   if(eloBestArrow){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','elo-best-arrow');svg.setAttribute('viewBox','0 0 8 8');svg.setAttribute('aria-hidden','true');
     const xy=sq=>{const d=eloUserSide==='w'?sq:63-sq;return[d%8+.5,(d>>3)+.5]};
@@ -454,7 +467,7 @@ function renderEloBoard() {
   }
 }
 function eloClick(i) {
-  if(eloResolved||eloReplyPending)return;
+  if(eloResolved||eloReplyPending)return;eloFocusSquare=i;
   const moves=eloPosition.moves();
   if(eloSelected>=0&&eloTryMove(eloSelected,i))return;
   eloSelected=colorOf(eloPosition.board[i])===eloUserSide?i:-1;
@@ -498,6 +511,7 @@ function continueEloLine() {
   }
   eloReplyPending=true;renderEloBoard();
   const reply=eloPosition.fromUci(eloPuzzle.moves[eloSolutionIndex]);
+  if(!reply){eloReplyPending=false;setEloFeedback('wrong','This puzzle line could not be loaded. Please move to the next puzzle.');finishEloPuzzle(false);renderEloBoard();return;}
   setTimeout(()=>{
     if(eloResolved)return;
     const san=eloPosition.san(reply);eloPosition=eloPosition.play(reply);
@@ -572,7 +586,7 @@ async function help(full) {
   const p = pos(), id = round;
   try {
     if (!best) { $('#advice').textContent = 'Thinking…'; const r = await think(p, 14, 1500); if (id !== round || !r) return; best = r.lines[0]; }
-    const m = p.fromUci(best.pv[0]);
+    const uci=best?.pv?.[0],m=typeof uci==='string'?p.fromUci(uci):null;if(!m)throw new Error('The chess engine did not return a legal hint. Please try again.');
     if (full) { spotArrow = best.pv[0]; $('#advice').textContent = `🎯 Play ${p.san(m)}.`; }
     else { selected = -1; $('#advice').textContent = `💡 Look at your piece on ${sqName(m.from)}.`; }
     render();
@@ -582,14 +596,18 @@ async function help(full) {
 $('#hint').onclick = () => help(false);
 $('#show').onclick = () => help(true);
 $('#analyse').onclick = () => { $('#analysis-panel').hidden = false; document.body.classList.add('analysis-open'); if (matchMedia('(max-width: 700px)').matches) $('#play').classList.add('analysis-review-mobile'); analysisPosition = -1; analysisReview = null; analysisEvaluations = null; $('#evalbar').hidden = true; $('#analysis-graph').replaceChildren(); render(); analyseGame(); };
-$('#close-analysis').onclick = () => { $('#analysis-panel').hidden = true; document.body.classList.remove('analysis-open'); $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize'))); analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; render(); };
+$('#close-analysis').onclick = () => { cancelAnalysis();$('#analysis-panel').hidden = true; document.body.classList.remove('analysis-open'); $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize'))); analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; render(); };
 $('#analysis-prev').onclick = () => selectAnalysisPly(analysisPosition - 1);
 $('#analysis-next').onclick = () => selectAnalysisPly(analysisPosition + 1);
 $('#analysis-moves').onclick = e => { const row = e.target.closest('[data-position]'); if (row) selectAnalysisPly(+row.dataset.position); };
 $('#analysis-moves').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const row = e.target.closest('[data-position]'); if (row) { e.preventDefault(); selectAnalysisPly(+row.dataset.position); } } };
 $('#analysis-graph').onclick = e => { if (!reviewPositions) return; const rect = e.currentTarget.getBoundingClientRect(); selectAnalysisPly(Math.round((e.clientX - rect.left) / rect.width * (reviewPositions.length - 1))); };
 $('#analysis-graph').onkeydown = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); selectAnalysisPly(analysisPosition + (e.key === 'ArrowRight' ? 1 : -1)); } };
+function stepBoardSquare(square,key,side){const valid=Number.isInteger(square)&&square>=0&&square<64,d=side==='w'?(valid?square:0):valid?63-square:0;let n=d;if(key==='ArrowLeft'&&d%8)n--;else if(key==='ArrowRight'&&d%8<7)n++;else if(key==='ArrowUp'&&d>=8)n-=8;else if(key==='ArrowDown'&&d<56)n+=8;return side==='w'?n:63-n;}
+$('#board').onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();gameFocusSquare=stepBoardSquare(gameFocusSquare,e.key,me);render();}else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(gameFocusSquare>=0)click(gameFocusSquare);}else if(e.key==='Escape'){selected=-1;render();}};
+$('#elo-board').onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();eloFocusSquare=stepBoardSquare(eloFocusSquare,e.key,eloUserSide);renderEloBoard();}else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(eloFocusSquare>=0)eloClick(eloFocusSquare);}else if(e.key==='Escape'){eloSelected=-1;renderEloBoard();}};
 $('#undo').onclick = () => {
+  cancelAnalysis();
   if (hist.length < 2) return;
   document.body.classList.remove('analysis-open'); $('#play').classList.remove('analysis-review-mobile');
   if (over) { ghost.record[{ won: 'w', lost: 'l', draw: 'd' }[over]]--; save(); $('#analyse').hidden = true; $('#analysis-panel').hidden = true; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; }

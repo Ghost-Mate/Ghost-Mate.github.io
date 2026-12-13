@@ -109,4 +109,3 @@ export function weakSpots(ghost, pos) {
     .filter(x => x.e && x.e.n >= 3 && x.e.s / x.e.n < .45)
     .sort((a, b) => a.e.s / a.e.n - b.e.s / b.e.n || b.e.n - a.e.n).slice(0, 3);
 }
-

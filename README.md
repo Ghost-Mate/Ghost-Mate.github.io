@@ -1,8 +1,9 @@
 # GhostMate
 
-GhostMate is a browser based chess project that turns a player's public games into a lightweight chess opponent. Play a GhostMate, review a finished game move by move with Stockfish, or try a short puzzle challenge with Lil Ghost.
+GhostMate is a browser-based chess project that turns a player's public games into a lightweight chess opponent. Play a GhostMate, review a finished game move by move with Stockfish, or try a short puzzle challenge with Lil Ghost.
 
 **Live site:** [ghost-mate.github.io](https://ghost-mate.github.io/)  
+**Share preview:** custom GhostMate card is available to link-preview crawlers at [`social-preview.png`](https://ghost-mate.github.io/social-preview.png).  
 **Repository:** [Ghost-Mate/Ghost-Mate.github.io](https://github.com/Ghost-Mate/Ghost-Mate.github.io)
 
 ## Features
@@ -13,8 +14,8 @@ GhostMate is a browser based chess project that turns a player's public games in
 - Review completed games on the board, move by move, with engine evaluations, best lines, move grades, approximate accuracy, an evaluation graph, and a control to show the engine’s best move before each played move.
 - Ask Lil Ghost for hints and move explanations. Lil Ghost floats and hops freely without board collision. Drag the character, click for Dance or Remove, or shake the phone on browsers that provide motion access; fast drags and shakes make Lil Ghost dizzy.
 - Try **Guess your Elo** with 10 or 15 tactical puzzles. The result is a rough puzzle-skill estimate with a range, not a prediction of a Chess.com or Lichess game rating.
-- Use the responsive interface on desktop and mobile, including dark mobile styling.
-- Keep saved GhostMates in the current browser using local storage.
+- Use the dark, responsive interface with pointer, touch, and keyboard controls for both chessboards.
+- Keep saved GhostMates, preferences, and recent puzzle history in this browser.
 
 ## Run locally
 
@@ -41,7 +42,7 @@ The page is static; no application server or build step is required.
 
 ## Privacy and external services
 
-- GhostMate saves generated opponent profiles and preferences in the visitor's browser. It does not have a GhostMate account service or a project database.
+- GhostMate saves generated opponent profiles, match records, preferences, recent puzzle history, and some engine evaluations in browser storage. It has no GhostMate account service or project database. See the [Privacy page](https://ghost-mate.github.io/privacy.html).
 - Public game data and profile images are requested from Chess.com or Lichess when a visitor creates a GhostMate. Availability depends on each platform's public endpoints and rate limits.
 - Stockfish analysis runs in the browser using the included engine files.
 - Google Fonts are loaded from Google Fonts when a network connection is available.
@@ -50,13 +51,17 @@ The page is static; no application server or build step is required.
 
 The challenge draws 10 or 15 distinct positions from a curated pool of 48 multi-move puzzles from the Lichess puzzle database. The positions span puzzle ratings from roughly 900 to 2,600 and include forks, pins, sacrifices, defensive moves, and mating lines. The first move is an opponent setup move; you solve the full forced line. Your move appears on the board immediately, with clear correct/incorrect feedback and sound.
 
-The estimate uses the puzzles’ published ratings and rating deviations with your full-line results. Hints remove that puzzle from the scored sample. The result reports accuracy and a likely rating range. This estimates puzzle-solving strength on the Lichess puzzle scale; it is not a reliable substitute for a rapid or blitz game rating.
+The estimate uses the puzzles’ published ratings and rating deviations with your unhinted full-line results. Recently served puzzles are avoided across visits when browser storage is available. The result reports sample accuracy and a rough range. It estimates puzzle-solving strength on the Lichess puzzle scale; it does not predict an account, rapid, blitz, or over-the-board rating.
 
 Puzzle positions, ratings, themes, and solution lines are from the [Lichess open puzzle database](https://database.lichess.org/#puzzles), released under CC0. The sample is curated for variety and includes popularity and rating filters.
 
 ## Project structure
 
-- `index.html` — page structure and accessible controls
+- `index.html` — home page structure and accessible controls
+- `privacy.html` — current storage and third-party-service disclosures
+- `favicon.svg` — GhostMate site icon
+- `social-preview.png` and `social-preview.svg` — link preview artwork and editable vector source
+- `scripts/render-social-preview.ps1` — Windows script to rebuild the PNG card
 - `app.css` — layout, board, analysis, challenge, and mobile styles
 - `app.js` — application flow, chess interaction, game analysis, and puzzle challenge
 - `ghost.js` — opponent behavior and game style

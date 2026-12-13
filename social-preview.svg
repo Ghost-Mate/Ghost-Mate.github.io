@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">GhostMate — Play chess with a little mystery</title>
+  <desc id="desc">A friendly ghost floats beside a chessboard on a dark charcoal background. Make a GhostMate out of your friend.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#252522"/><stop offset="1" stop-color="#302f2a"/></linearGradient>
+    <linearGradient id="card" x2=".2" y2="1"><stop stop-color="#383832"/><stop offset="1" stop-color="#302f2b"/></linearGradient>
+    <linearGradient id="ghost" x2=".9" y2="1"><stop stop-color="#f5f4e9"/><stop offset="1" stop-color="#d8d9cc"/></linearGradient>
+    <linearGradient id="lime" x2="1" y2="1"><stop stop-color="#a4d76c"/><stop offset="1" stop-color="#82b64b"/></linearGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse"><path d="M56 0H0V56" fill="none" stroke="#fff" stroke-opacity=".035"/></pattern>
+    <filter id="shadow" x="-.3" y="-.3" width="1.6" height="1.7"><feGaussianBlur in="SourceAlpha" stdDeviation="15"/><feOffset dy="12"/><feComponentTransfer><feFuncA type="linear" slope=".25"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1200" height="630" rx="0" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <circle cx="1010" cy="260" r="290" fill="#8dbd55" opacity=".055"/>
+  <circle cx="1010" cy="260" r="220" fill="none" stroke="#d8d6ca" stroke-opacity=".08"/>
+  <circle cx="1010" cy="260" r="265" fill="none" stroke="#d8d6ca" stroke-opacity=".08" stroke-dasharray="3 12"/>
+
+  <g transform="translate(76 58)">
+    <rect width="40" height="40" rx="11" fill="url(#lime)"/>
+    <path d="M20 9a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 22h16l-2 10H14zM10 34h20v2H10z" fill="#252522"/>
+    <text x="54" y="28" fill="#f0efe8" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" letter-spacing="-.8">Ghost<tspan fill="#a4d76c">Mate</tspan></text>
+    <text x="1046" y="25" text-anchor="end" fill="#d1d0c6" font-family="Arial, Helvetica, sans-serif" font-size="12" letter-spacing="2.1">PLAY · REVIEW · IMPROVE</text>
+  </g>
+
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="78" y="205" fill="#f3f2ec" font-size="60" font-weight="700" letter-spacing="-2.7">Make a GhostMate</text>
+    <text x="78" y="273" fill="#9bce60" font-size="60" font-weight="700" letter-spacing="-2.7">out of your friend.</text>
+    <text x="82" y="329" fill="#d0cfc6" font-size="19">A playful chess rival, shaped by their public games.</text>
+    <text x="82" y="358" fill="#d0cfc6" font-size="19">Find their habits. Review every move. Rematch.</text>
+  </g>
+
+  <g transform="translate(724 112)" filter="url(#shadow)">
+    <rect width="394" height="394" rx="25" fill="url(#card)" stroke="#ffffff" stroke-opacity=".15"/>
+    <rect x="23" y="23" width="348" height="348" rx="10" fill="#d8d6c9"/>
+    <g transform="translate(23 23)">
+      <rect x="0" y="0" width="348" height="348" rx="10" fill="#e6e3d5"/>
+      <g fill="#7e9663">
+        <path d="M43.5 0h43.5v43.5H43.5zM130.5 0H174v43.5h-43.5zM217.5 0H261v43.5h-43.5zM304.5 0H348v43.5h-43.5z"/>
+        <path d="M0 43.5h43.5V87H0zM87 43.5h43.5V87H87zM174 43.5h43.5V87H174zM261 43.5h43.5V87H261z"/>
+        <path d="M43.5 87H87v43.5H43.5zM130.5 87H174v43.5h-43.5zM217.5 87H261v43.5h-43.5zM304.5 87H348v43.5h-43.5z"/>
+        <path d="M0 130.5h43.5V174H0zM87 130.5h43.5V174H87zM174 130.5h43.5V174H174zM261 130.5h43.5V174H261z"/>
+        <path d="M43.5 174H87v43.5H43.5zM130.5 174H174v43.5h-43.5zM217.5 174H261v43.5h-43.5zM304.5 174H348v43.5h-43.5z"/>
+        <path d="M0 217.5h43.5V261H0zM87 217.5h43.5V261H87zM174 217.5h43.5V261H174zM261 217.5h43.5V261H261z"/>
+        <path d="M43.5 261H87v43.5H43.5zM130.5 261H174v43.5h-43.5zM217.5 261H261v43.5h-43.5zM304.5 261H348v43.5h-43.5z"/>
+        <path d="M0 304.5h43.5V348H0zM87 304.5h43.5V348H87zM174 304.5h43.5V348H174zM261 304.5h43.5V348H261z"/>
+      </g>
+      <g font-family="Arial, sans-serif" font-size="33" text-anchor="middle" dominant-baseline="central">
+        <text x="65" y="65" fill="#f9f8f1">♚</text><text x="196" y="65" fill="#34362f">♟</text><text x="326" y="65" fill="#34362f">♜</text>
+        <text x="109" y="109" fill="#34362f">♟</text><text x="239" y="109" fill="#f9f8f1">♞</text>
+        <text x="65" y="196" fill="#f9f8f1">♙</text><text x="152" y="196" fill="#34362f">♟</text><text x="326" y="196" fill="#f9f8f1">♗</text>
+        <text x="109" y="239" fill="#f9f8f1">♙</text><text x="283" y="239" fill="#34362f">♞</text>
+        <text x="65" y="326" fill="#34362f">♔</text><text x="239" y="326" fill="#34362f">♖</text><text x="326" y="326" fill="#f9f8f1">♙</text>
+      </g>
+    </g>
+    <path d="M113 214a2 2 0 0 1 4 0v44l-3-3-3 3-3-3-3 3v-44a4 4 0 1 1 8 0" fill="#9bce60" fill-opacity=".72" stroke="#f7f5e9" stroke-width="1.5"/>
+  </g>
+
+  <g transform="translate(667 366)" filter="url(#shadow)">
+    <path d="M15 111V62C15 28 38 5 70 5s55 23 55 57v49l-19-11-14 18-22-14-21 14-15-18z" fill="url(#ghost)" stroke="#bebfb3" stroke-width="2"/>
+    <path d="M57 7c-2-11 4-16 11-15 8 1 9 9 4 15" fill="none" stroke="#d8d9cc" stroke-width="9" stroke-linecap="round"/>
+    <ellipse cx="54" cy="59" rx="4" ry="6" fill="#373832"/><ellipse cx="89" cy="59" rx="4" ry="6" fill="#373832"/>
+    <path d="M61 77q10 10 20 0" fill="none" stroke="#626259" stroke-width="2.5" stroke-linecap="round"/>
+    <ellipse cx="43" cy="74" rx="4" ry="2.6" fill="#d4978d"/><ellipse cx="100" cy="74" rx="4" ry="2.6" fill="#d4978d"/>
+    <path d="m116 20 3 6 7 2-7 2-3 6-2-6-6-2 6-2z" fill="#a4d76c"/>
+  </g>
+
+  <g transform="translate(80 431)" font-family="Arial, Helvetica, sans-serif">
+    <rect width="182" height="38" rx="19" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".12"/>
+    <circle cx="19" cy="19" r="4" fill="#a4d76c"/><text x="33" y="24" fill="#e1e0d7" font-size="12" letter-spacing=".6">THEIR PLAYING STYLE</text>
+    <rect x="194" width="184" height="38" rx="19" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".12"/>
+    <circle cx="213" cy="19" r="4" fill="#a4d76c"/><text x="227" y="24" fill="#e1e0d7" font-size="12" letter-spacing=".6">MOVE-BY-MOVE REVIEW</text>
+    <rect x="390" width="136" height="38" rx="19" fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".12"/>
+    <circle cx="409" cy="19" r="4" fill="#a4d76c"/><text x="423" y="24" fill="#e1e0d7" font-size="12" letter-spacing=".6">CHESS PUZZLES</text>
+  </g>
+
+  <path d="M78 544h1044" stroke="#ffffff" stroke-opacity=".13"/>
+  <text x="80" y="580" fill="#a4d76c" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" letter-spacing="2">A LITTLE FRIENDLY COMPETITION</text>
+  <text x="1120" y="580" text-anchor="end" fill="#cac9bf" font-family="Arial, Helvetica, sans-serif" font-size="15">ghost-mate.github.io</text>
+</svg>
