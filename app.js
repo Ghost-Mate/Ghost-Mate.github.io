@@ -209,7 +209,7 @@ async function summon(site, user) {
   try {
     const g = await buildGhost(site, user, t => { $('#status').textContent = t; });
     g.record = library[g.id]?.record || g.record;
-    library[g.id] = g; await save(); $('#status').textContent = `${g.name}'s GhostMate is ready!`; sound('summon'); setupLilGhost();
+    library[g.id] = g; await save(); $('#status').textContent = `${g.name}'s GhostMate is ready!`; sound('summon');
 showLibrary();
   } catch (e) { $('#status').textContent = e.message; }
   button.disabled = false;
@@ -359,52 +359,15 @@ function click(i) {
 }
 
 function reactLilGhost(mood='curious') {
-  for(const pet of [$('#lil-ghost'),$('#analysis-lil-ghost')]){if(!pet)continue;pet.classList.remove('is-happy','is-worried','is-bonk');if(mood==='great'||mood==='best'||mood==='book')pet.classList.add('is-happy');else if(mood==='blunder'||mood==='miss')pet.classList.add('is-worried');}
+  const pet=$('#analysis-lil-ghost');if(!pet)return;
+  pet.classList.remove('is-happy','is-worried','is-bonk');
+  if(mood==='great'||mood==='best'||mood==='book')pet.classList.add('is-happy');
+  else if(mood==='blunder'||mood==='miss')pet.classList.add('is-worried');
 }
-function positionLilGhostSpeech(){
-  const pet=$('#lil-ghost'),bubble=$('#lil-ghost-speech');if(!pet||!bubble||bubble.hidden||pet.hidden)return;
-  const r=pet.getBoundingClientRect(),width=Math.min(210,innerWidth-24),height=bubble.offsetHeight||48,gap=8;
-  let left=Math.max(12,Math.min(innerWidth-width-12,r.left+r.width/2-width/2));
-  const menu=$('#lil-ghost-menu');let top=r.top-height-gap;if(menu&&!menu.hidden)top=Math.min(innerHeight-height-8,r.bottom+gap);else if(top<64)top=Math.min(innerHeight-height-8,r.bottom+gap);
-  bubble.style.left=left+'px';bubble.style.top=Math.max(8,top)+'px';
-}
-function speakLilGhost(message) {
-  const pet=$('#lil-ghost'),bubble=$('#lil-ghost-speech');if(!pet||!bubble||pet.hidden||document.body.classList.contains('analysis-open'))return;
-  bubble.textContent=message;bubble.hidden=false;requestAnimationFrame(positionLilGhostSpeech);
-  clearTimeout(speakLilGhost.timer);speakLilGhost.timer=setTimeout(()=>{bubble.hidden=true;},3400);
-}
-function setupLilGhost() {
-  const pet=$('#lil-ghost'),menu=$('#lil-ghost-menu'),bubble=$('#lil-ghost-speech');
-  if(!pet||pet.dataset.interactive==='true')return;pet.dataset.interactive='true';
-  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),key='ghostmate-lil-ghost-position',modeKey='ghostmate-lil-ghost-mode';
-  const rightGap=parseFloat(getComputedStyle(pet).right)||18,bottomGap=parseFloat(getComputedStyle(pet).bottom)||18;
-  let x=innerWidth-pet.offsetWidth-rightGap,y=innerHeight-pet.offsetHeight-bottomGap,drag=null,lastDragEnd=0,danceTimer=0;
-  try{if(localStorage.getItem(modeKey)!=='quiet-v1'){localStorage.removeItem(key);localStorage.setItem(modeKey,'quiet-v1');}else{const p=JSON.parse(localStorage.getItem(key));if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){x=p.x;y=p.y;}}}catch{}
-  function place(nx,ny){x=clamp(nx,6,innerWidth-pet.offsetWidth-6);y=clamp(ny,Math.max(66,(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('padding-top'))||0)+6),innerHeight-pet.offsetHeight-6);pet.style.left=x+'px';pet.style.top=y+'px';pet.style.right='auto';pet.style.bottom='auto';positionLilGhostSpeech();if(menu&&!menu.hidden)positionMenu();}
-  function positionMenu(){if(!menu||menu.hidden)return;const r=pet.getBoundingClientRect(),w=menu.offsetWidth||130,h=menu.offsetHeight||42;let left=clamp(r.left+r.width/2-w/2,8,innerWidth-w-8),top=r.top-h-8;if(top<64)top=Math.min(innerHeight-h-8,r.bottom+8);menu.style.left=left+'px';menu.style.top=top+'px';}
-  place(x,y);
-  pet.onpointerdown=e=>{if(e.button!==undefined&&e.button!==0)return;pet.classList.add('is-dragging');drag={id:e.pointerId,offsetX:e.clientX-x,offsetY:e.clientY-y,startX:e.clientX,startY:e.clientY,moved:false};pet.setPointerCapture(e.pointerId);};
-  pet.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;if(drag.moved)place(e.clientX-drag.offsetX,e.clientY-drag.offsetY);};
-  pet.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.moved){lastDragEnd=performance.now()+350;try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}drag=null;pet.classList.remove('is-dragging');};
-  pet.onpointercancel=()=>{drag=null;pet.classList.remove('is-dragging');};
-  pet.onclick=()=>{if(performance.now()<lastDragEnd||!menu)return;menu.hidden=!menu.hidden;pet.setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)positionMenu();else if(bubble)bubble.hidden=true;};
-  if(menu)menu.addEventListener('click',e=>{
-    const action=e.target.closest('button')?.dataset.action;if(!action)return;
-    menu.hidden=true;pet.setAttribute('aria-expanded','false');
-    if(action==='dance'){
-      clearTimeout(danceTimer);pet.classList.remove('is-dancing');void pet.offsetWidth;pet.classList.add('is-dancing');
-      speakLilGhost('A tiny victory dance, just for you.');danceTimer=setTimeout(()=>{pet.classList.remove('is-dancing');if(bubble)bubble.hidden=true;},1500);
-    }else if(action==='remove'){
-      clearTimeout(danceTimer);pet.classList.remove('is-dancing');pet.hidden=true;if(bubble)bubble.hidden=true;
-    }
-  });
-  document.addEventListener('pointerdown',e=>{if(menu&&!menu.hidden&&!pet.contains(e.target)&&!menu.contains(e.target)){menu.hidden=true;pet.setAttribute('aria-expanded','false');}});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu&&!menu.hidden){menu.hidden=true;pet.setAttribute('aria-expanded','false');pet.focus();}});
-  pet.onkeydown=e=>{const d={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,-18],ArrowDown:[0,18]}[e.key];if(d){e.preventDefault();place(x+d[0],y+d[1]);try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}else if(e.key==='Enter'||e.key===' '){e.preventDefault();pet.click();}};
-  addEventListener('resize',()=>place(x,y));
-  $('#analysis-lil-ghost').onclick=()=>{const item=analysisReview?.moves?.[analysisPosition-1],comment=$('#analysis-comment');reactLilGhost(item?.grade||'great');comment.textContent=item?'Lil Ghost says: '+item.explanation+' Keep stepping through the moves to see the idea on the board.':'Lil Ghost says: Pick any move below and I will show you the position and what changed.';};
-}
-// ---------- Calibrated Elo puzzle challenge ----------
+function setupAnalysisCoach() {
+  const button=$('#analysis-lil-ghost');if(!button)return;
+  button.onclick=()=>{const item=analysisReview?.moves?.[analysisPosition-1],comment=$('#analysis-comment');reactLilGhost(item?.grade||'great');comment.textContent=item?'Lil Ghost says: '+item.explanation+' Step through the game to see how the position changed.':'Lil Ghost says: Choose a move below and I will explain what changed on the board.';};
+}// ---------- Calibrated Elo puzzle challenge ----------
 const puzzleThemeNames={fork:'Fork',pin:'Pin',sacrifice:'Sacrifice',discoveredAttack:'Discovered attack',hangingPiece:'Hanging piece',trappedPiece:'Trapped piece',defensiveMove:'Defensive move',deflection:'Deflection',intermezzo:'Intermezzo',attraction:'Attraction',clearance:'Clearance',capturingDefender:'Remove the defender',backRankMate:'Back-rank mate',mateIn2:'Mate in two',mateIn3:'Mate in three',skewer:'Skewer',xRayAttack:'X-ray attack',doubleCheck:'Double check',quietMove:'Quiet move',promotion:'Promotion',smotheredMate:'Smothered mate',exposedKing:'Exposed king',kingsideAttack:'King attack',advancedPawn:'Advanced pawn'};
 const puzzleHints={fork:'Look for one move that attacks two valuable targets.',pin:'Can a piece attack through a more valuable piece?',sacrifice:'Consider giving material to open lines toward the king.',discoveredAttack:'Move one piece to uncover an attack from another.',hangingPiece:'Check which enemy piece is least protected.',trappedPiece:'Look for a piece with very few safe squares.',defensiveMove:'Find the move that stops the opponent’s threat first.',deflection:'Can you lure a defender away from its duty?',intermezzo:'Look for a forcing move before the obvious recapture.',attraction:'Can you draw the king or a defender onto a vulnerable square?',clearance:'Which piece should move to open a line?',capturingDefender:'Can you remove the piece protecting the target?',backRankMate:'Check the king’s escape squares on the back rank.',mateIn2:'Look for a forcing check that limits every reply.',mateIn3:'Start with checks and keep the king boxed in.',skewer:'Can you attack a valuable piece behind another one?',xRayAttack:'Look through the front piece to the target behind it.',doubleCheck:'A double check can force the king to move.',quietMove:'Check for a calm move that creates a hard-to-answer threat.',promotion:'Can a pawn advance with a promotion threat?',smotheredMate:'The king may be trapped by its own pieces.',exposedKing:'Find a forcing way to expose the king.',kingsideAttack:'Look for a forcing line near the enemy king.',advancedPawn:'Can the passed pawn become decisive?'};
 function chooseEloPuzzles(count) {
@@ -571,7 +534,8 @@ $('#elo-hint').onclick=()=>{
 // ---------- events ----------
 $('#form').onsubmit = e => { e.preventDefault(); summon($('#site').value, $('#user').value.trim()); };
 $('#logo').onclick = $('#back').onclick = showLibrary;
-$('#mute').onclick = () => { muted = !muted; localStorage.setItem('ghostmate-muted', String(muted)); $('#mute').textContent = muted ? '🔇' : '🔊'; $('#mute').setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound'); };
+$('#collection-cta').onclick = () => requestAnimationFrame(() => $('#user').focus());
+$('#mute').onclick = () => { muted = !muted; localStorage.setItem('ghostmate-muted', String(muted)); $('#mute').textContent = '♫'; $('#mute').setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound'); };
 $('#coach').onchange = () => { $('#advice').textContent = ''; if (!over && pos().turn === me) next(); else render(); };
 async function help(full) {
   const p = pos(), id = round;
@@ -616,7 +580,7 @@ $('#share').onclick = async () => {
   } catch {}
 };
 library = await cache.get('ghosts') || {};
-$('#mute').textContent = muted ? '🔇' : '🔊';
+$('#mute').textContent = '♫';
 $('#mute').setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
 showLibrary();
-setupLilGhost();
+setupAnalysisCoach();

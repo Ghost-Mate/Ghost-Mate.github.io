@@ -1,10 +1,11 @@
 # GhostMate
 
-GhostMate is a browser-based chess project that turns a player's public games into a lightweight chess opponent. Play a GhostMate, review a finished game move by move with Stockfish, or try a short puzzle challenge with Lil Ghost.
+GhostMate is an independent chess site for turning a player's public games into a personal rematch. Build a local rival from Chess.com or Lichess games, play against their learned tendencies, review the match move by move with Stockfish, or work through a short tactical challenge.
 
 **Live site:** [ghost-mate.github.io](https://ghost-mate.github.io/)  
 **Share preview:** custom GhostMate card is available to link-preview crawlers at [`social-preview.png`](https://ghost-mate.github.io/social-preview.png).  
 **Repository:** [Ghost-Mate/Ghost-Mate.github.io](https://github.com/Ghost-Mate/Ghost-Mate.github.io)
+**Pre-redesign backup:** [backup/pre-redesign-2026-12-13](https://github.com/Ghost-Mate/Ghost-Mate.github.io/tree/backup/pre-redesign-2026-12-13)
 
 ## Features
 
@@ -12,9 +13,9 @@ GhostMate is a browser-based chess project that turns a player's public games in
 - See the player's profile image when the platform provides one.
 - Play a local match against the opponent's learned opening and move tendencies.
 - Review completed games on the board, move by move, with engine evaluations, best lines, move grades, approximate accuracy, an evaluation graph, and a control to show the engine’s best move before each played move.
-- Keep Lil Ghost as a quiet, optional companion. It stays in place without unsolicited speech or motion; drag it if you like, click for a short dance, or remove it from the screen.
+- Get contextual coaching inside a game or move review. Lil Ghost no longer floats over the interface.
 - Try **Guess your Elo** with 10 or 15 tactical puzzles. The result is a rough puzzle-skill estimate with a range, not a prediction of a Chess.com or Lichess game rating.
-- Use the dark, responsive interface with pointer, touch, and keyboard controls for both chessboards.
+- Switch between light and dark themes, with a responsive layout and pointer, touch, and keyboard controls for both chessboards.
 - Keep saved GhostMates, preferences, and recent puzzle history in this browser.
 
 ## Run locally
@@ -62,7 +63,9 @@ Puzzle positions, ratings, themes, and solution lines are from the [Lichess open
 - `favicon.svg` — GhostMate site icon
 - `social-preview.png` and `social-preview.svg` — link preview artwork and editable vector source
 - `scripts/render-social-preview.ps1` — Windows script to rebuild the PNG card
-- `app.css` — layout, board, analysis, challenge, and mobile styles
+- `app.css` — chessboard, game, analysis, and challenge component styles
+- `design.css` — brand system, responsive product layouts, and light/dark themes
+- `theme.js` — appearance preference control
 - `app.js` — application flow, chess interaction, game analysis, and puzzle challenge
 - `ghost.js` — opponent behavior and game style
 - `lib/chess.js` — chess rules and legal move generation
@@ -75,9 +78,9 @@ Puzzle positions, ratings, themes, and solution lines are from the [Lichess open
 
 ## AdSense placement
 
-The home page has two visibly labeled, responsive ad placeholders: one in the hero area and one between the challenge and GhostMate collection. They do not load ad scripts or display paid ads yet.
+The home page has two clearly labeled, responsive sponsored placements. They do not load ad scripts or display paid ads yet.
 
-After Google approves the site and you create responsive display ad units, replace each placeholder with its official AdSense code and the matching publisher and ad-unit IDs. Keep the **Advertisements** label and make sure ads remain clearly separate from game controls and navigation. See Google's guides for [creating display ad units](https://support.google.com/adsense/answer/9274025) and [responsive display ads](https://support.google.com/adsense/answer/9183362).
+After Google approves the site and you create responsive display ad units, replace each placement with its official AdSense code and the matching publisher and ad-unit IDs. Keep the **Sponsored** label and make sure ads remain clearly separate from game controls and navigation. See Google's guides for [creating display ad units](https://support.google.com/adsense/answer/9274025) and [responsive display ads](https://support.google.com/adsense/answer/9183362).
 
 ## Credits
 
