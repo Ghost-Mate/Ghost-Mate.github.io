@@ -12,7 +12,7 @@ GhostMate is a browser-based chess project that turns a player's public games in
 - See the player's profile image when the platform provides one.
 - Play a local match against the opponent's learned opening and move tendencies.
 - Review completed games on the board, move by move, with engine evaluations, best lines, move grades, approximate accuracy, an evaluation graph, and a control to show the engine’s best move before each played move.
-- Ask Lil Ghost for hints and move explanations. Lil Ghost floats and hops freely without board collision. Drag the character, click for Dance or Remove, or shake the phone on browsers that provide motion access; fast drags and shakes make Lil Ghost dizzy.
+- Keep Lil Ghost as a quiet, optional companion. It stays in place without unsolicited speech or motion; drag it if you like, click for a short dance, or remove it from the screen.
 - Try **Guess your Elo** with 10 or 15 tactical puzzles. The result is a rough puzzle-skill estimate with a range, not a prediction of a Chess.com or Lichess game rating.
 - Use the dark, responsive interface with pointer, touch, and keyboard controls for both chessboards.
 - Keep saved GhostMates, preferences, and recent puzzle history in this browser.
@@ -49,9 +49,9 @@ The page is static; no application server or build step is required.
 
 ## Guess your Elo
 
-The challenge draws 10 or 15 distinct positions from a curated pool of 48 multi-move puzzles from the Lichess puzzle database. The positions span puzzle ratings from roughly 900 to 2,600 and include forks, pins, sacrifices, defensive moves, and mating lines. The first move is an opponent setup move; you solve the full forced line. Your move appears on the board immediately, with clear correct/incorrect feedback and sound.
+The challenge draws 10 or 15 distinct positions from a curated pool of 48 multi-move puzzles from the Lichess puzzle database. The positions span puzzle ratings from roughly 900 to 2,600 and include forks, pins, sacrifices, defensive moves, and mating lines. It starts near the middle of that range, then adjusts upcoming difficulty to unhinted results while trying to vary themes. The first move is an opponent setup move; you solve the full forced line. Your move appears on the board immediately, with clear correct/incorrect feedback and sound.
 
-The estimate uses the puzzles’ published ratings and rating deviations with your unhinted full-line results. Recently served puzzles are avoided across visits when browser storage is available. The result reports sample accuracy and a rough range. It estimates puzzle-solving strength on the Lichess puzzle scale; it does not predict an account, rapid, blitz, or over-the-board rating.
+The estimate uses the puzzles’ published ratings and rating deviations with your unhinted full-line results. Recently served puzzles are avoided across visits when browser storage is available. The result reports sample accuracy and a deliberately broad uncertainty range. It estimates puzzle-solving strength on the Lichess puzzle scale; it does not predict an account, rapid, blitz, or over-the-board rating.
 
 Puzzle positions, ratings, themes, and solution lines are from the [Lichess open puzzle database](https://database.lichess.org/#puzzles), released under CC0. The sample is curated for variety and includes popularity and rating filters.
 
@@ -67,6 +67,7 @@ Puzzle positions, ratings, themes, and solution lines are from the [Lichess open
 - `ghost.js` — opponent behavior and game style
 - `lib/chess.js` — chess rules and legal move generation
 - `lib/analysis.js` — game replay and move review classification
+- `lib/elo.js` — adaptive puzzle difficulty and puzzle-skill estimate
 - `lib/engine.js` — Stockfish worker interface
 - `lib/puzzles.js` — puzzle positions, solutions, and challenge labels
 - `lib/cache.js` — local browser storage

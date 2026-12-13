@@ -5,6 +5,7 @@ import { cache } from './lib/cache.js';
 import { book as openings } from './lib/book.js';
 import { replaySans, classifyReview } from './lib/analysis.js';
 import { puzzles } from './lib/puzzles.js';
+import { estimatePuzzleSkill, updatePuzzleSkill } from './lib/elo.js';
 import { buildGhost, bookMove, ghostDepth, pickLine, weakSpots } from './ghost.js';
 
 const $ = s => document.querySelector(s);
@@ -12,7 +13,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
 let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisRun = 0, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null;
-let eloPuzzles = [], eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false, eloUserSide = 'w', eloSolutionIndex = 1, eloLastMove = null, eloReplyPending = false, eloBestArrow = null, eloPointerDrag = null, eloIgnoreClickUntil = 0, gamePointerDrag = null, gameIgnoreClickUntil = 0, gameFocusSquare = -1, eloFocusSquare = -1;
+let eloPuzzles = [], eloPuzzleCount = 10, eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloSkillEstimate = 1400, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false, eloUserSide = 'w', eloSolutionIndex = 1, eloLastMove = null, eloReplyPending = false, eloBestArrow = null, eloPointerDrag = null, eloIgnoreClickUntil = 0, gamePointerDrag = null, gameIgnoreClickUntil = 0, gameFocusSquare = -1, eloFocusSquare = -1;
 const pos = () => analysisPosition >= 0 && reviewPositions ? reviewPositions[analysisPosition] : hist[hist.length - 1].pos;
 
 function sound(kind = 'move') {
@@ -175,7 +176,7 @@ function confetti() {
     c.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `${Math.random() * 200 - 100}px 105vh`, rotate: `${Math.random() * 900}deg` }], 1400 + Math.random() * 1400).onfinish = () => c.remove();
   }
 }
-const say = t => { const b = $('#bubble'); if (!b) return; b.textContent = t; speakLilGhost(t); if (!calm) b.animate([{ opacity: .65, translate: '0 3px' }, { opacity: 1, translate: '0 0' }], 180); };
+const say = t => { const b = $('#bubble'); if (!b) return; b.textContent = t; if (!calm) b.animate([{ opacity: .65, translate: '0 3px' }, { opacity: 1, translate: '0 0' }], 180); };
 const pieceName = p => ({ p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' })[p.toLowerCase()] || 'piece';
 function playerMoveComment(m, before, after, san) {
   if (san.endsWith('#')) return say(any(['Checkmate? I need a minute…', 'Wait, that’s mate? You’ve been practicing.', 'Okay, that was actually impressive.']));
@@ -372,35 +373,34 @@ function speakLilGhost(message) {
   bubble.textContent=message;bubble.hidden=false;requestAnimationFrame(positionLilGhostSpeech);
   clearTimeout(speakLilGhost.timer);speakLilGhost.timer=setTimeout(()=>{bubble.hidden=true;},3400);
 }
-function lilGhostChat() {
-  const item=analysisReview?.moves?.[analysisPosition-1];
-  if(item)return 'Move '+item.move.san+': '+item.explanation+' Tap the move list and I will follow along.';
-  if(!$('#elo-mode').hidden)return 'One move can change everything. Pick your move, and I will tell you what I spotted.';
-  if(over)return 'The game is done! Open Analyse game and I will show you what changed the position.';
-  if(hist?.length>1)return 'I am watching the board. When the game ends, tap Analyse game and we will replay every move.';
-  return 'I am Lil Ghost! Make a GhostMate or try the Guess your Elo challenge.';
-}
 function setupLilGhost() {
   const pet=$('#lil-ghost'),menu=$('#lil-ghost-menu'),bubble=$('#lil-ghost-speech');
   if(!pet||pet.dataset.interactive==='true')return;pet.dataset.interactive='true';
-  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),key='ghostmate-lil-ghost-position';
-  let x=innerWidth-82,y=innerHeight-172,drag=null,lastDragEnd=0,hopTimer=0,dizzyTimer=0,lastDizzyAt=0,motionStarted=false,motionAsked=false;
-  try{const p=JSON.parse(localStorage.getItem(key));if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){x=p.x;y=p.y;}}catch{}
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),key='ghostmate-lil-ghost-position',modeKey='ghostmate-lil-ghost-mode';
+  const rightGap=parseFloat(getComputedStyle(pet).right)||18,bottomGap=parseFloat(getComputedStyle(pet).bottom)||18;
+  let x=innerWidth-pet.offsetWidth-rightGap,y=innerHeight-pet.offsetHeight-bottomGap,drag=null,lastDragEnd=0,danceTimer=0;
+  try{if(localStorage.getItem(modeKey)!=='quiet-v1'){localStorage.removeItem(key);localStorage.setItem(modeKey,'quiet-v1');}else{const p=JSON.parse(localStorage.getItem(key));if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){x=p.x;y=p.y;}}}catch{}
   function place(nx,ny){x=clamp(nx,6,innerWidth-pet.offsetWidth-6);y=clamp(ny,Math.max(66,(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('padding-top'))||0)+6),innerHeight-pet.offsetHeight-6);pet.style.left=x+'px';pet.style.top=y+'px';pet.style.right='auto';pet.style.bottom='auto';positionLilGhostSpeech();if(menu&&!menu.hidden)positionMenu();}
   function positionMenu(){if(!menu||menu.hidden)return;const r=pet.getBoundingClientRect(),w=menu.offsetWidth||130,h=menu.offsetHeight||42;let left=clamp(r.left+r.width/2-w/2,8,innerWidth-w-8),top=r.top-h-8;if(top<64)top=Math.min(innerHeight-h-8,r.bottom+8);menu.style.left=left+'px';menu.style.top=top+'px';}
-  function planHop(delay=4800+Math.random()*4000){clearTimeout(hopTimer);if(pet.hidden)return;hopTimer=setTimeout(()=>{if(document.hidden||drag){planHop();return;}place(Math.random()*(innerWidth-pet.offsetWidth-12)+6,Math.random()*(innerHeight-pet.offsetHeight-74)+68);pet.classList.add('is-hopping');setTimeout(()=>pet.classList.remove('is-hopping'),850);if(Math.random()<.42)speakLilGhost(any(['I found a new perch!','Boing! Still following the game.','Your move! I have a tiny theory.','Just checking the other corner.']));planHop();},delay);}
-  function triggerDizzy(){const now=performance.now();if(now-lastDizzyAt<3500||pet.hidden)return;lastDizzyAt=now;pet.classList.remove('is-dizzy');void pet.offsetWidth;pet.classList.add('is-dizzy');speakLilGhost('Whoa! My little head is spinning. Give me a moment to recover!');clearTimeout(dizzyTimer);dizzyTimer=setTimeout(()=>pet.classList.remove('is-dizzy'),2800);}
-  function onDeviceMotion(e){let a=e.acceleration,threshold=12;if(!a||[a.x,a.y,a.z].every(v=>v==null)){a=e.accelerationIncludingGravity;threshold=20;}if(!a)return;const magnitude=Math.hypot(a.x||0,a.y||0,a.z||0),now=performance.now();if(!onDeviceMotion.peaks)onDeviceMotion.peaks=[];if(magnitude>threshold)onDeviceMotion.peaks.push(now);onDeviceMotion.peaks=onDeviceMotion.peaks.filter(t=>now-t<850);if(onDeviceMotion.peaks.length>=3){onDeviceMotion.peaks=[];triggerDizzy();}}
-  function enablePhoneShake(){if(motionAsked)return;motionAsked=true;if(!('DeviceMotionEvent'in window))return;const ask=window.DeviceMotionEvent.requestPermission;if(typeof ask==='function'){try{ask.call(window.DeviceMotionEvent).then(result=>{if(result==='granted'&&!motionStarted){addEventListener('devicemotion',onDeviceMotion,{passive:true});motionStarted=true;}}).catch(()=>{});}catch{}}else if(!motionStarted){addEventListener('devicemotion',onDeviceMotion,{passive:true});motionStarted=true;}}
-  place(x,y);planHop();
-  pet.onpointerdown=e=>{if(e.button!==undefined&&e.button!==0)return;clearTimeout(hopTimer);pet.classList.add('is-dragging');drag={id:e.pointerId,offsetX:e.clientX-x,offsetY:e.clientY-y,startX:e.clientX,startY:e.clientY,lastX:e.clientX,lastY:e.clientY,lastAt:performance.now(),windowAt:performance.now(),distance:0,fast:0,reversals:0,lastDx:0,lastDy:0,moved:false};pet.setPointerCapture(e.pointerId);};
-  pet.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const now=performance.now(),dx=e.clientX-drag.lastX,dy=e.clientY-drag.lastY,dist=Math.hypot(dx,dy),dt=Math.max(1,now-drag.lastAt),speed=dist/dt;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;if(now-drag.windowAt>1000){drag.windowAt=now;drag.distance=0;drag.fast=0;drag.reversals=0;}drag.distance+=dist;if(speed>1)drag.fast++;if((dx*drag.lastDx+dy*drag.lastDy)<-18)drag.reversals++;drag.lastDx=dx;drag.lastDy=dy;drag.lastX=e.clientX;drag.lastY=e.clientY;drag.lastAt=now;if(drag.fast>=3||(drag.distance>740&&drag.fast>=1)||(drag.reversals>=3&&drag.fast>=2))triggerDizzy();if(drag.moved)place(e.clientX-drag.offsetX,e.clientY-drag.offsetY);};
-  pet.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.moved){lastDragEnd=performance.now()+350;try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}drag=null;pet.classList.remove('is-dragging');planHop(5000);};pet.onpointercancel=()=>{drag=null;pet.classList.remove('is-dragging');planHop(5000);};
-  pet.onclick=()=>{if(performance.now()<lastDragEnd)return;enablePhoneShake();if(menu){menu.hidden=!menu.hidden;if(!menu.hidden)positionMenu();}speakLilGhost('Choose Dance or Remove. Shake your phone and I get dizzy!');};
-  if(menu){menu.addEventListener('click',e=>{const action=e.target.closest('button')?.dataset.action;if(!action)return;menu.hidden=true;if(action==='dance'){clearTimeout(hopTimer);pet.classList.remove('is-dancing');void pet.offsetWidth;pet.classList.add('is-dancing');speakLilGhost('Dance time! Look at these tiny ghost moves!');setTimeout(()=>pet.classList.remove('is-dancing'),2200);planHop(3000);}else if(action==='remove'){clearTimeout(hopTimer);clearTimeout(dizzyTimer);pet.hidden=true;menu.hidden=true;if(bubble)bubble.hidden=true;if(motionStarted)removeEventListener('devicemotion',onDeviceMotion);}});}
-  document.addEventListener('pointerdown',e=>{if(menu&&!menu.hidden&&!pet.contains(e.target)&&!menu.contains(e.target))menu.hidden=true;});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu&&!menu.hidden){menu.hidden=true;pet.focus();}});
-  pet.onkeydown=e=>{const d={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,-18],ArrowDown:[0,18]}[e.key];if(d){e.preventDefault();place(x+d[0],y+d[1]);try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}else if(e.key==='Enter'||e.key===' '){e.preventDefault();enablePhoneShake();if(menu){menu.hidden=!menu.hidden;if(!menu.hidden)positionMenu();}}};
+  place(x,y);
+  pet.onpointerdown=e=>{if(e.button!==undefined&&e.button!==0)return;pet.classList.add('is-dragging');drag={id:e.pointerId,offsetX:e.clientX-x,offsetY:e.clientY-y,startX:e.clientX,startY:e.clientY,moved:false};pet.setPointerCapture(e.pointerId);};
+  pet.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;if(drag.moved)place(e.clientX-drag.offsetX,e.clientY-drag.offsetY);};
+  pet.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.moved){lastDragEnd=performance.now()+350;try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}drag=null;pet.classList.remove('is-dragging');};
+  pet.onpointercancel=()=>{drag=null;pet.classList.remove('is-dragging');};
+  pet.onclick=()=>{if(performance.now()<lastDragEnd||!menu)return;menu.hidden=!menu.hidden;pet.setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)positionMenu();else if(bubble)bubble.hidden=true;};
+  if(menu)menu.addEventListener('click',e=>{
+    const action=e.target.closest('button')?.dataset.action;if(!action)return;
+    menu.hidden=true;pet.setAttribute('aria-expanded','false');
+    if(action==='dance'){
+      clearTimeout(danceTimer);pet.classList.remove('is-dancing');void pet.offsetWidth;pet.classList.add('is-dancing');
+      speakLilGhost('A tiny victory dance, just for you.');danceTimer=setTimeout(()=>{pet.classList.remove('is-dancing');if(bubble)bubble.hidden=true;},1500);
+    }else if(action==='remove'){
+      clearTimeout(danceTimer);pet.classList.remove('is-dancing');pet.hidden=true;if(bubble)bubble.hidden=true;
+    }
+  });
+  document.addEventListener('pointerdown',e=>{if(menu&&!menu.hidden&&!pet.contains(e.target)&&!menu.contains(e.target)){menu.hidden=true;pet.setAttribute('aria-expanded','false');}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu&&!menu.hidden){menu.hidden=true;pet.setAttribute('aria-expanded','false');pet.focus();}});
+  pet.onkeydown=e=>{const d={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,-18],ArrowDown:[0,18]}[e.key];if(d){e.preventDefault();place(x+d[0],y+d[1]);try{localStorage.setItem(key,JSON.stringify({x,y}));}catch{}}else if(e.key==='Enter'||e.key===' '){e.preventDefault();pet.click();}};
   addEventListener('resize',()=>place(x,y));
   $('#analysis-lil-ghost').onclick=()=>{const item=analysisReview?.moves?.[analysisPosition-1],comment=$('#analysis-comment');reactLilGhost(item?.grade||'great');comment.textContent=item?'Lil Ghost says: '+item.explanation+' Keep stepping through the moves to see the idea on the board.':'Lil Ghost says: Pick any move below and I will show you the position and what changed.';};
 }
@@ -408,33 +408,35 @@ function setupLilGhost() {
 const puzzleThemeNames={fork:'Fork',pin:'Pin',sacrifice:'Sacrifice',discoveredAttack:'Discovered attack',hangingPiece:'Hanging piece',trappedPiece:'Trapped piece',defensiveMove:'Defensive move',deflection:'Deflection',intermezzo:'Intermezzo',attraction:'Attraction',clearance:'Clearance',capturingDefender:'Remove the defender',backRankMate:'Back-rank mate',mateIn2:'Mate in two',mateIn3:'Mate in three',skewer:'Skewer',xRayAttack:'X-ray attack',doubleCheck:'Double check',quietMove:'Quiet move',promotion:'Promotion',smotheredMate:'Smothered mate',exposedKing:'Exposed king',kingsideAttack:'King attack',advancedPawn:'Advanced pawn'};
 const puzzleHints={fork:'Look for one move that attacks two valuable targets.',pin:'Can a piece attack through a more valuable piece?',sacrifice:'Consider giving material to open lines toward the king.',discoveredAttack:'Move one piece to uncover an attack from another.',hangingPiece:'Check which enemy piece is least protected.',trappedPiece:'Look for a piece with very few safe squares.',defensiveMove:'Find the move that stops the opponent’s threat first.',deflection:'Can you lure a defender away from its duty?',intermezzo:'Look for a forcing move before the obvious recapture.',attraction:'Can you draw the king or a defender onto a vulnerable square?',clearance:'Which piece should move to open a line?',capturingDefender:'Can you remove the piece protecting the target?',backRankMate:'Check the king’s escape squares on the back rank.',mateIn2:'Look for a forcing check that limits every reply.',mateIn3:'Start with checks and keep the king boxed in.',skewer:'Can you attack a valuable piece behind another one?',xRayAttack:'Look through the front piece to the target behind it.',doubleCheck:'A double check can force the king to move.',quietMove:'Check for a calm move that creates a hard-to-answer threat.',promotion:'Can a pawn advance with a promotion threat?',smotheredMate:'The king may be trapped by its own pieces.',exposedKing:'Find a forcing way to expose the king.',kingsideAttack:'Look for a forcing line near the enemy king.',advancedPawn:'Can the passed pawn become decisive?'};
 function chooseEloPuzzles(count) {
-  const sorted=[...puzzles].sort((a,b)=>a.rating-b.rating);let recent=[];
+  let recent=[];
   try{recent=JSON.parse(localStorage.getItem('ghostmate-recent-puzzles')||'[]');if(!Array.isArray(recent))recent=[];}catch{}
-  const available=sorted.filter(p=>!recent.includes(p.id)),pool=available.length>=count?available:sorted,picked=[];
-  for(let i=0;i<count;i++){const start=Math.floor(i*pool.length/count),end=Math.max(start+1,Math.floor((i+1)*pool.length/count)),band=pool.slice(start,end);picked.push(band[Math.random()*band.length|0]);}
-  try{localStorage.setItem('ghostmate-recent-puzzles',JSON.stringify([...recent,...picked.map(p=>p.id)].slice(-15)));}catch{}
-  return picked;
+  const available=puzzles.filter(p=>!recent.includes(p.id));
+  return available.length>=count?available:[...puzzles];
+}
+function rememberEloPuzzle(id) {
+  try{let recent=JSON.parse(localStorage.getItem('ghostmate-recent-puzzles')||'[]');if(!Array.isArray(recent))recent=[];localStorage.setItem('ghostmate-recent-puzzles',JSON.stringify([...recent.filter(x=>x!==id),id].slice(-15)));}catch{}
 }
 function setEloFeedback(kind,message) {
   const box=$('#elo-feedback');box.className='elo-feedback '+kind;box.textContent=message;box.hidden=false;
 }
 function startElo() {
   const count=+$('#puzzle-count').value;
-  eloPuzzles=chooseEloPuzzles(count);eloIndex=0;eloScore=0;eloEligible=0;eloRatedRatings=[];
+  eloPuzzleCount=count;eloPuzzles=chooseEloPuzzles(count);eloSkillEstimate=1400;eloPuzzles.sort((a,b)=>Math.abs(a.rating-eloSkillEstimate)-Math.abs(b.rating-eloSkillEstimate));eloIndex=0;eloScore=0;eloEligible=0;eloRatedRatings=[];
   $('#home').hidden=true;$('#play').hidden=true;$('#elo-mode').hidden=false;
   sound('summon');loadEloPuzzle();requestAnimationFrame(()=>dispatchEvent(new Event('resize')));
 }
 function loadEloPuzzle() {
   eloPuzzle=eloPuzzles[eloIndex];
+  rememberEloPuzzle(eloPuzzle.id);
   const base=new Chess(eloPuzzle.fen),setup=base.fromUci(eloPuzzle.moves[0]);
   if(!setup)throw new Error('This puzzle has an invalid setup move.');
   eloPosition=base.play(setup);eloUserSide=eloPosition.turn;eloSolutionIndex=1;
   eloSelected=-1;eloResolved=false;eloUsedHint=false;eloLastMove={from:setup.from,to:setup.to,result:'reply'};eloReplyPending=false;eloBestArrow=null;eloFocusSquare=eloPosition.board.findIndex(p=>p&&colorOf(p)===eloUserSide);
-  $('#elo-progress').textContent=`Puzzle ${eloIndex+1} of ${eloPuzzles.length} · ${eloScore} solved`;
+  $('#elo-progress').textContent=`Puzzle ${eloIndex+1} of ${eloPuzzleCount} · ${eloScore} solved`;
   $('#elo-theme').textContent='TACTICAL POSITION';$('#elo-rating').textContent='RATED PUZZLE';
   $('#elo-comment').textContent=`Find the full best line. You play as ${eloUserSide==='w'?'White':'Black'}. Drag a piece or tap it, then choose its destination.`;
   $('#elo-feedback').hidden=true;$('#elo-feedback').className='elo-feedback';
-  $('#elo-hint').hidden=false;$('#elo-hint').disabled=false;$('#elo-next').hidden=true;$('#elo-next').textContent=eloIndex===eloPuzzles.length-1?'See estimate →':'Next puzzle →';$('#elo-result').hidden=true;
+  $('#elo-hint').hidden=false;$('#elo-hint').disabled=false;$('#elo-next').hidden=true;$('#elo-next').textContent=eloIndex===eloPuzzleCount-1?'See estimate →':'Next puzzle →';$('#elo-result').hidden=true;
   renderEloBoard();
 }
 function renderEloBoard() {
@@ -525,10 +527,10 @@ function continueEloLine() {
 function finishEloPuzzle(solved) {
   if(eloResolved)return;
   eloResolved=true;eloReplyPending=false;
-  if(!eloUsedHint){eloEligible++;eloRatedRatings.push({rating:eloPuzzle.rating,rd:eloPuzzle.rd,solved});if(solved)eloScore++;}
+  if(!eloUsedHint){eloEligible++;eloRatedRatings.push({rating:eloPuzzle.rating,rd:eloPuzzle.rd,solved});if(solved)eloScore++;eloSkillEstimate=updatePuzzleSkill(eloSkillEstimate,eloPuzzle,solved);}
   $('#elo-hint').hidden=true;$('#elo-next').hidden=false;
-  $('#elo-next').textContent=eloIndex===eloPuzzles.length-1?'See estimate →':'Next puzzle →';
-  $('#elo-progress').textContent=`Puzzle ${eloIndex+1} of ${eloPuzzles.length} · ${eloScore} solved`;
+  $('#elo-next').textContent=eloIndex===eloPuzzleCount-1?'See estimate →':'Next puzzle →';
+  $('#elo-progress').textContent=`Puzzle ${eloIndex+1} of ${eloPuzzleCount} · ${eloScore} solved`;
   if(solved){
     sound('win');reactLilGhost('great');
     setEloFeedback('good',eloUsedHint?'✓ Line solved. Your hint means this puzzle is not included in the estimate.':`✓ Full line solved on the first try! Rating ${eloPuzzle.rating} · ${puzzleThemeNames[eloPuzzle.theme]||'Tactics'}.`);
@@ -539,21 +541,10 @@ function finishEloPuzzle(solved) {
   }
 }
 function estimatePuzzleRating() {
-  const rated=eloRatedRatings,n=rated.length;
-  if(n<6)return null;
-  const scale=q=>Math.hypot(400,q.rd||80),prob=(skill,q)=>1/(1+10**((q.rating-skill)/scale(q)));
-  const prior={rating:1500,rd:80},priorN=2;
-  const target=rated.filter(x=>x.solved).length+priorN/2;
-  let lo=400,hi=3000;
-  for(let i=0;i<42;i++){const mid=(lo+hi)/2,expected=rated.reduce((sum,q)=>sum+prob(mid,q),0)+priorN*prob(mid,prior);if(expected<target)lo=mid;else hi=mid;}
-  const rating=Math.round((lo+hi)/20)*10;
-  let info=priorN*.25*(Math.LN10/scale(prior))**2;
-  for(const q of rated){const p=prob(rating,q);info+=p*(1-p)*(Math.LN10/scale(q))**2;}
-  const margin=Math.ceil(1.96/Math.sqrt(info)/50)*50;
-  return {rating,low:Math.max(400,rating-margin),high:Math.min(3000,rating+margin)};
+  return estimatePuzzleSkill(eloRatedRatings);
 }
 function nextEloPuzzle() {
-  if(eloIndex+1<eloPuzzles.length){eloIndex++;loadEloPuzzle();return;}
+  if(eloIndex+1<eloPuzzleCount){eloIndex++;const completed=eloPuzzles.slice(0,eloIndex),lastTheme=completed.at(-1)?.theme,upcoming=eloPuzzles.slice(eloIndex).sort((a,b)=>(Math.abs(a.rating-eloSkillEstimate)+(a.theme===lastTheme?180:0))-(Math.abs(b.rating-eloSkillEstimate)+(b.theme===lastTheme?180:0)));eloPuzzles=[...completed,...upcoming];loadEloPuzzle();return;}
   const estimate=estimatePuzzleRating(),accuracy=eloEligible?Math.round(eloScore/eloEligible*100):null;
   $('#elo-progress').textContent='Challenge complete';
   $('#elo-theme').textContent='YOUR RESULT';$('#elo-rating').textContent='PUZZLE SKILL ESTIMATE';
@@ -562,7 +553,7 @@ function nextEloPuzzle() {
   const result=$('#elo-result');result.hidden=false;result.replaceChildren(
     el('strong',{textContent:estimate?`Estimated puzzle rating: ${estimate.rating}`:'Not enough scored puzzles'}),
     el('span',{textContent:estimate?`Puzzle rating ${estimate.rating} · rough range ${estimate.low}–${estimate.high} · ${eloScore}/${eloEligible} solved (${accuracy}% full-line accuracy)`:`${eloScore}/${eloEligible} unhinted puzzles correct`}),
-    el('small',{textContent:'Puzzle ratings are not game ratings. A 10–15 puzzle sample cannot promise 80–90% accuracy for a player’s real Elo; connect a chess account or import recent rated games for that.'}));
+    el('small',{textContent:'This is a rough puzzle-solving estimate only. Ten to fifteen puzzles cannot reliably predict a Chess.com or Lichess game rating; the range shows the uncertainty.'}));
   setEloFeedback('info',estimate?'This is a rough puzzle-rating estimate with a broad uncertainty range, not a prediction of your real game Elo.':'Challenge complete. There were not enough unhinted puzzles for an estimate.');
   sound('win');
 }

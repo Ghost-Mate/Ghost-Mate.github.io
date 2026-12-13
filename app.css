@@ -79,10 +79,9 @@
 }
 
 /* Lil Ghost: a free-moving draggable companion with character actions */
-.lil-ghost-floater{position:fixed;left:auto;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:19;width:64px;min-height:77px;padding:3px 4px 5px;border:0;border-radius:16px;background:#282c24d9;color:#eef3e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;cursor:grab;touch-action:none;user-select:none;filter:drop-shadow(0 6px 12px #0006);transition:filter .15s,scale .15s}
-.lil-ghost-floater:hover{scale:1.06;filter:drop-shadow(0 8px 15px #0008)}.lil-ghost-floater:active{cursor:grabbing}
-.lil-ghost-floater>span:last-child{font-size:8px;font-weight:800;letter-spacing:.02em;color:#d4e4c4}
-.lil-ghost-art{width:53px;height:56px;overflow:visible;animation:lil-float 2.8s ease-in-out infinite;filter:drop-shadow(0 3px 2px #17201455)}
+.lil-ghost-floater{position:fixed;left:auto;right:18px;bottom:18px;z-index:19;width:52px;height:52px;min-height:52px;padding:3px;border:1px solid #ffffff1c;border-radius:50%;background:#262522e8;color:#eef3e8;display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;filter:drop-shadow(0 3px 8px #0005);transition:background .15s,scale .15s}
+.lil-ghost-floater:hover,.lil-ghost-floater:focus-visible{scale:1.05;background:#343832}.lil-ghost-floater:active{cursor:grabbing}
+.lil-ghost-art{width:43px;height:45px;overflow:visible;filter:drop-shadow(0 2px 1px #17201455)}
 .ghost-cloak{fill:#d7e5d1;stroke:#75936d;stroke-width:1.5}.ghost-tuft{fill:none;stroke:#a8cd79;stroke-width:3;stroke-linecap:round}
 .ghost-eye{fill:#343932}.ghost-smile{fill:none;stroke:#536348;stroke-width:1.7;stroke-linecap:round}.ghost-cheek{fill:#eaa9a2;opacity:.8}.ghost-star{fill:#e8c86d}
 .lil-ghost-floater.is-happy .ghost-smile,.analysis-lil-avatar.is-happy .ghost-smile{stroke-width:2.5}
@@ -93,10 +92,9 @@
 .analysis-lil-avatar:hover{scale:1.08;background:#81b64c3a}.analysis-lil-avatar .lil-ghost-art{width:39px;height:42px}
 .analysis-lil-avatar.is-bonk{animation:lil-bonk .3s ease-in-out 2}
 body.analysis-open #lil-ghost{display:none}
-@keyframes lil-float{0%,100%{translate:0 0;rotate:-2deg}50%{translate:0 -4px;rotate:2deg}}
 @keyframes lil-bonk{25%{translate:-5px 0;rotate:-9deg}75%{translate:5px 0;rotate:9deg}}
 @keyframes lil-pop{from{opacity:0;scale:.92;translate:0 4px}to{opacity:1;scale:1;translate:0 0}}
-@media(max-width:700px){.lil-ghost-floater{right:8px;bottom:calc(88px + env(safe-area-inset-bottom));width:58px;min-height:70px}.lil-ghost-art{width:48px;height:50px}.lil-ghost-speech{font-size:11px}.analysis-lil-avatar{width:42px;height:42px}.analysis-lil-avatar .lil-ghost-art{width:35px;height:38px}}
+@media(max-width:700px){.lil-ghost-floater{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:48px;height:48px;min-height:48px}.lil-ghost-art{width:40px;height:42px}.lil-ghost-speech{font-size:11px}.analysis-lil-avatar{width:42px;height:42px}.analysis-lil-avatar .lil-ghost-art{width:35px;height:38px}}
 
 /* Reserved responsive display ad placements. Live AdSense code is added after approval. */
 .ad-slot{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px dashed #ffffff30;border-radius:9px;background:#282724;color:var(--muted)}
@@ -120,7 +118,6 @@ body.analysis-open #lil-ghost{display:none}
 .elo-board .pc{animation:elo-piece-arrive .18s ease-out}
 .elo-board.is-replying{pointer-events:none;opacity:.88}
 @keyframes elo-piece-arrive{from{scale:.72;opacity:.55}to{scale:1;opacity:1}}
-.lil-ghost-floater>small{margin-top:-1px;color:#a6b99b;font:7px var(--mono);letter-spacing:.01em}
 
 /* Best-move arrow after a missed puzzle move */
 .elo-board{position:relative}
@@ -128,11 +125,8 @@ body.analysis-open #lil-ghost{display:none}
 .elo-best-arrow line{stroke:#b9ee84;stroke-width:.15;stroke-linecap:round;filter:drop-shadow(0 1px 2px #20281b)}
 .elo-board .sq.elo-best-from,.elo-board .sq.elo-best-to{position:relative;z-index:1;box-shadow:inset 0 0 0 100px #9aca6260}
 .elo-board .sq.elo-best-to{box-shadow:inset 0 0 0 100px #b9ee8470}
-/* Lil Ghost makes visible, board-aware hops and stays easy to drag on touch screens */
-.lil-ghost-floater{transition:left .7s cubic-bezier(.2,.8,.2,1),top .7s cubic-bezier(.2,.8,.2,1),filter .15s,scale .15s}
+/* Lil Ghost stays still unless the player drags or dances with it. */
 .lil-ghost-floater.is-dragging{transition:none!important;touch-action:none}
-.lil-ghost-floater.is-hopping>.lil-ghost-art{animation:lil-hop .72s cubic-bezier(.2,.8,.25,1)}
-@keyframes lil-hop{0%,100%{translate:0 0;rotate:0deg;scale:1}28%{translate:0 -19px;rotate:-7deg;scale:1.08}54%{translate:0 2px;rotate:5deg;scale:.96}76%{translate:0 -5px;rotate:-2deg;scale:1.02}}
 .elo-result small{display:block;max-width:520px;margin:6px auto 0;color:var(--muted);line-height:1.5}
 
 .analysis-best{margin:2px 0 0;padding:7px 9px;border:1px solid #a9d17a55;border-radius:6px;background:#81b64c18;color:#cde7ad;font-size:10px;font-weight:700;text-align:left}.analysis-best:hover{background:#81b64c30}.analysis-ghost>div{min-width:0}.analysis-ghost p{overflow-wrap:anywhere}
@@ -142,12 +136,8 @@ body.analysis-open #lil-ghost{display:none}
 /* Lil Ghost action popover */
 .lil-ghost-menu{position:fixed;z-index:32;display:flex;gap:6px;padding:5px;border:1px solid #a9d17a55;border-radius:10px;background:#20241ef2;box-shadow:0 6px 20px #0008;animation:lil-pop .15s ease-out}
 .lil-ghost-menu[hidden]{display:none!important}.lil-ghost-menu button{min-height:34px;padding:0 11px;border:1px solid #ffffff20;border-radius:7px;background:#ffffff0b;color:#e8f0df;font:700 10px var(--sans);touch-action:manipulation}.lil-ghost-menu button:first-child{border-color:#a9d17a55;background:#81b64c25;color:#d7efbc}.lil-ghost-menu button:hover{background:#ffffff18}.lil-ghost-speech{transition:left .08s linear,top .08s linear}
-.lil-ghost-floater.is-dancing>.lil-ghost-art{animation:lil-dance .36s ease-in-out infinite alternate}.lil-ghost-floater.is-dizzy>.lil-ghost-art{animation:lil-dizzy .5s ease-in-out infinite}.lil-ghost-floater.is-dizzy .ghost-eye{transform-origin:center;animation:lil-eyes .65s ease-in-out infinite alternate}
-.lil-ghost-floater.is-dizzy:after{content:'✦';position:absolute;top:-8px;right:5px;color:#f4d36f;font-size:13px;animation:lil-orbit .8s linear infinite}
-@keyframes lil-dance{from{transform:rotate(-18deg) translateY(0)}to{transform:rotate(18deg) translateY(-9px)}}
-@keyframes lil-dizzy{0%,100%{transform:rotate(-9deg) translateY(0)}50%{transform:rotate(9deg) translateY(-3px)}}
-@keyframes lil-eyes{from{scale:1}to{scale:.68}}
-@keyframes lil-orbit{to{rotate:360deg}}
+.lil-ghost-floater.is-dancing>.lil-ghost-art{transform-origin:50% 65%;animation:lil-dance .24s ease-in-out 3}
+@keyframes lil-dance{0%,100%{transform:rotate(0) translateY(0)}30%{transform:rotate(-14deg) translateY(-5px)}70%{transform:rotate(14deg) translateY(-2px)}}
 @media(max-width:700px){.lil-ghost-menu{gap:5px;padding:4px}.lil-ghost-menu button{min-height:38px;padding:0 12px;font-size:11px}}
 
 /* Native touch dragging for both chessboards */
@@ -156,7 +146,7 @@ body.analysis-open #lil-ghost{display:none}
 .empty-state{grid-column:1/-1;display:grid;justify-items:start;gap:7px;max-width:520px;padding:22px;border:1px dashed #ffffff25;border-radius:11px;background:linear-gradient(120deg,#81b64c0e,#ffffff04)}
 .empty-state-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#81b64c22;color:#a9d17a;font-size:21px}
 .empty-state h3{margin:0;font-size:16px}.empty-state p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}.empty-state small{color:#a7a39b;font-size:9px}
-@media(prefers-reduced-motion:reduce){.lil-ghost-floater{transition:none!important}.lil-ghost-floater.is-hopping>.lil-ghost-art,.lil-ghost-floater.is-dancing>.lil-ghost-art,.lil-ghost-floater.is-dizzy>.lil-ghost-art{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.lil-ghost-floater{transition:none!important}.lil-ghost-floater.is-dancing>.lil-ghost-art{animation:none!important}}
 
 .privacy-page{width:min(720px,calc(100% - 36px));margin:58px auto 80px;color:var(--text)}.privacy-page h1{margin:8px 0 4px;font-size:clamp(34px,6vw,48px);letter-spacing:-.05em;line-height:1.08}.privacy-page h2{margin:30px 0 7px;font-size:18px}.privacy-page p{max-width:68ch;color:var(--muted);font-size:13px;line-height:1.8}.privacy-page .privacy-updated{font-size:10px}.privacy-page a,.privacy-footer a{text-decoration-color:#81b64c88;text-underline-offset:3px}.privacy-footer{width:min(1160px,calc(100% - 36px));margin:0 auto;padding:18px 0 28px;border-top:1px solid var(--line)}@media(max-width:480px){.privacy-page{margin-top:36px}.privacy-page p{font-size:12px}}
 
