@@ -3,109 +3,81 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#123b2c">
-  <meta name="color-scheme" content="light dark">
-  <title>GhostMate — Your next chess rival, made from their games</title>
-  <meta name="description" content="Build a chess rival from public Chess.com or Lichess games. Play a personal rematch, review every move, and sharpen your tactics.">
+  <meta name="theme-color" content="#262522">
+  <meta name="color-scheme" content="dark">
+  <title>GhostMate — Play your friend’s chess habits</title>
+  <meta name="description" content="Turn public Chess.com and Lichess games into a playful chess rival. Learn habits, review moves, and solve tactical puzzles with Lil Ghost.">
   <link rel="canonical" href="https://ghost-mate.github.io/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="GhostMate">
-  <meta property="og:title" content="GhostMate — Your next chess rival, made from their games">
-  <meta property="og:description" content="Build a chess rival from public games. Play a personal rematch, review every move, and sharpen your tactics.">
+  <meta property="og:title" content="GhostMate — Make a GhostMate out of your friend">
+  <meta property="og:description" content="Build a playful chess rival from public games. Play, review every move, and solve tactical puzzles with Lil Ghost.">
   <meta property="og:url" content="https://ghost-mate.github.io/">
   <meta property="og:image" content="https://ghost-mate.github.io/social-preview.png">
   <meta property="og:image:secure_url" content="https://ghost-mate.github.io/social-preview.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="GhostMate: a forest-green chess club identity with a chessboard and a personal rematch invitation.">
+  <meta property="og:image:alt" content="GhostMate: a friendly ghost beside a chessboard, ready to play and review a friend’s chess style.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="GhostMate — Your next chess rival, made from their games">
-  <meta name="twitter:description" content="Build a chess rival from public games. Play a personal rematch, review every move, and sharpen your tactics.">
+  <meta name="twitter:title" content="GhostMate — Make a GhostMate out of your friend">
+  <meta name="twitter:description" content="Build a playful chess rival from public games. Play, review every move, and solve tactical puzzles with Lil Ghost.">
   <meta name="twitter:image" content="https://ghost-mate.github.io/social-preview.png">
-  <meta name="twitter:image:alt" content="GhostMate: a forest-green chess club identity with a chessboard and a personal rematch invitation.">
+  <meta name="twitter:image:alt" content="GhostMate: a friendly ghost beside a chessboard, ready to play and review a friend’s chess style.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script>try{const t=localStorage.getItem('ghostmate-theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}</script>
-  <link rel="stylesheet" href="app.css?v=20261213-clubhouse">
-  <link rel="stylesheet" href="design.css?v=20261213-clubhouse">
-  <script src="theme.js?v=20261213-clubhouse" defer></script>
+  <link rel="stylesheet" href="app.css?v=20261213-quiet-elo">
 </head>
 <body>
-  <a class="skip-link" href="#home">Skip to content</a>
   <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" id="logo" href="#" aria-label="GhostMate home"><span class="brand-mark" aria-hidden="true">G</span><span>Ghost<span class="brand-light">Mate</span></span></a>
-      <nav class="main-nav" aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#puzzle-challenge">Puzzle lab</a><a href="#collection">Your rivals</a></nav>
-      <div class="topbar-right"><span class="topbar-note"><span class="online-dot" aria-hidden="true"></span> BUILT FOR THE NEXT REMATCH</span><button id="theme" class="icon-button theme-button" type="button" aria-label="Use dark theme" title="Change appearance">◐</button><button id="mute" class="icon-button" type="button" aria-label="Mute sound" title="Toggle sound">♫</button></div>
-    </div>
+    <a class="brand" id="logo" href="#" aria-label="GhostMate home"><span class="brand-mark" aria-hidden="true">♟</span><span>Ghost<span class="brand-light">Mate</span></span></a>
+    <div class="topbar-right"><span class="online-dot" aria-hidden="true"></span><span class="topbar-note">A little friendly competition</span><button id="mute" class="icon-button" type="button" aria-label="Mute sound" title="Toggle sound">♫</button></div>
   </header>
 
-  <main id="home" class="home-shell">
+  <section id="home" class="home-shell">
     <div class="hero">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span> YOUR PERSONAL CHESS CLUB</div>
-        <h1>Know their game.<br><span>Meet your match.</span></h1>
-        <p class="hero-intro">Turn someone’s public Chess.com or Lichess games into a rival you can actually play. Then review the match and see what you can learn.</p>
+        <div class="eyebrow"><span class="eyebrow-line"></span> CHESS, WITH A LITTLE MYSTERY</div>
+        <h1>Make a GhostMate<br><span>out of your friend.</span></h1>
+        <p class="hero-intro">Turn their public games into a playable rival. Learn their habits, catch their bluffs, and see what their GhostMate says when you find the right move.</p>
         <form id="form" class="summon-form">
-          <div class="form-heading"><div><label class="field-label" for="user">BUILD A GHOSTMATE</label><p>Enter a public chess username to get started.</p></div><span class="form-heading-mark" aria-hidden="true">01</span></div>
+          <label class="field-label" for="user">WHO ARE WE PLAYING?</label>
           <div class="input-row">
-            <div class="select-wrap"><span class="select-icon" aria-hidden="true">♟</span><select id="site" aria-label="Choose chess platform"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select><span class="chevron">⌄</span></div>
-            <div class="username-wrap"><span class="at-sign" aria-hidden="true">@</span><input id="user" placeholder="Player username" autocomplete="off" required pattern="[A-Za-z0-9_\-]{2,30}" aria-label="Player username"></div>
-            <button class="go summon-button" type="submit"><span>Create rival</span><span aria-hidden="true">→</span></button>
+            <div class="select-wrap"><span class="select-icon" aria-hidden="true">♟</span><select id="site" aria-label="Chess platform"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select><span class="chevron">⌄</span></div>
+            <div class="username-wrap"><span class="at-sign" aria-hidden="true">@</span><input id="user" placeholder="username" autocomplete="off" required pattern="[A-Za-z0-9_\-]{2,30}" aria-label="Player username"></div>
+            <button class="go summon-button" type="submit"><span>Make a GhostMate</span><span aria-hidden="true">↗</span></button>
           </div>
-          <div class="form-foot"><span><span class="privacy-check" aria-hidden="true">✓</span> Public games only. No password needed.</span><span class="platform-note">CHESS.COM · LICHESS</span></div>
+          <div class="form-foot"><span>Just their public games. Nothing private.</span><span class="platform-note">CHESS.COM &nbsp;·&nbsp; LICHESS</span></div>
         </form>
         <p id="status" class="status-message" role="status" aria-live="polite"></p>
-        <div class="hero-trust"><span class="trust-item"><span aria-hidden="true">♙</span> A style learned from real games</span><span class="trust-item"><span aria-hidden="true">⌁</span> Your saved rivals stay in this browser</span></div>
+        <div class="hero-note"><span class="note-icon">✦</span><span>Built from their games. Ready for a rematch.</span></div>
       </div>
-      <div class="hero-scene" role="img" aria-label="A chessboard preview of a personal rematch">
-        <div class="scene-topline"><span><i>01</i> THE MATCH ROOM</span><span class="scene-status"><span></span> READY WHEN YOU ARE</span></div>
-        <div class="hero-board-shell">
-          <svg class="hero-board-art" viewBox="0 0 480 480" role="img" aria-label="Illustrated chessboard showing a mid-game position">
-            <defs><pattern id="hero-checker" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#788e76"/><rect x="60" y="60" width="60" height="60" fill="#788e76"/></pattern><marker id="hero-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0L6 3 0 6" fill="none" stroke="#b8d58f" stroke-width="1.5"/></marker></defs>
-            <rect x="8" y="8" width="464" height="464" rx="13" fill="#dfe5d5"/><rect x="20" y="20" width="440" height="440" rx="5" fill="#f0efe5"/><rect x="20" y="20" width="440" height="440" fill="url(#hero-checker)"/>
-            <rect x="240" y="240" width="55" height="55" fill="#d6b85d" opacity=".52"/><rect x="295" y="130" width="55" height="55" fill="#d6b85d" opacity=".52"/><path d="M267 268Q320 220 322 160" fill="none" stroke="#b8d58f" stroke-width="5" stroke-linecap="round" marker-end="url(#hero-arrow)" opacity=".9"/>
-            <g fill="#f9f7ee" stroke="#596452" stroke-width="2" paint-order="stroke" text-anchor="middle" font-family="Segoe UI Symbol, DejaVu Sans, serif" font-size="50"><text x="405" y="105">♚</text><text x="185" y="215">♞</text><text x="75" y="325">♟</text><text x="185" y="380">♟</text><text x="405" y="435">♔</text></g>
-            <g fill="#263c31" stroke="#f5f2e8" stroke-width="1.5" paint-order="stroke" text-anchor="middle" font-family="Segoe UI Symbol, DejaVu Sans, serif" font-size="50"><text x="295" y="105">♛</text><text x="75" y="215">♟</text><text x="405" y="325">♞</text><text x="295" y="435">♜</text></g>
-            <g fill="#485d4d" font-family="DM Mono, monospace" font-size="10" font-weight="700"><text x="47" y="451">a</text><text x="102" y="451">b</text><text x="157" y="451">c</text><text x="212" y="451">d</text><text x="267" y="451">e</text><text x="322" y="451">f</text><text x="377" y="451">g</text><text x="432" y="451">h</text></g>
-          </svg>
-          <div class="scene-float scene-float-top"><span class="scene-icon">♞</span><span><b>A familiar style</b><small>Learned from public games</small></span></div>
-          <div class="scene-float scene-float-bottom"><span class="scene-move">↗</span><span><small>YOUR NEXT MOVE</small><b>Make it count.</b></span></div>
-        </div>
-        <div class="scene-footer"><span>Every rematch begins with a story.</span><span>♟ &nbsp; LOCAL PLAY · PERSONAL STYLE</span></div>
-      </div>
+      <!-- Replace these placeholders with responsive AdSense display units after the site is approved. -->
+      <aside class="ad-slot ad-slot-feature" data-ad-placement="hero-responsive" aria-label="Advertisements">
+        <span class="ad-slot-label">Advertisements</span>
+        <div class="ad-slot-placeholder"><strong>Ad space reserved</strong><small>Responsive placement · desktop and mobile</small></div>
+      </aside>
     </div>
 
-    <section id="how-it-works" class="how-section" aria-labelledby="how-heading">
-      <div class="section-intro"><div class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> A BETTER KIND OF REMATCH</div><h2 id="how-heading">Their style. Your move.</h2><p>Three steps from a username to a game worth talking about.</p></div>
-      <div class="steps-grid">
-        <article class="step-card"><span class="step-number">01</span><div class="step-mark" aria-hidden="true">♙</div><h3>Choose a player</h3><p>Use a Chess.com or Lichess username. GhostMate reads games the player made public.</p></article>
-        <article class="step-card"><span class="step-number">02</span><div class="step-mark" aria-hidden="true">⌕</div><h3>Study their style</h3><p>GhostMate learns familiar openings and tendencies, then builds a playable local opponent.</p></article>
-        <article class="step-card"><span class="step-number">03</span><div class="step-mark" aria-hidden="true">↗</div><h3>Play, then learn</h3><p>Review the game with move-by-move engine analysis, or work through a tactical challenge.</p></article>
-      </div>
+    <section class="elo-launch" aria-labelledby="elo-heading">
+      <div><div class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> A QUICK CHALLENGE</div><h2 id="elo-heading">Guess your Elo<span class="heading-period">.</span></h2><p>Try 10 or 15 puzzles for a rough puzzle-skill estimate. It is separate from your actual rapid or blitz rating.</p></div>
+      <div class="elo-launch-actions"><label for="puzzle-count">PUZZLES<select id="puzzle-count"><option value="10">10 puzzles</option><option value="15">15 puzzles</option></select></label><button id="start-elo" class="go" type="button">Start challenge <span aria-hidden="true">→</span></button></div>
     </section>
 
-    <!-- Reserved responsive ad placement. Connect an approved AdSense unit here. -->
-    <aside class="ad-slot ad-slot-banner" data-ad-placement="home-banner" aria-label="Sponsored content"><span class="ad-slot-label">SPONSORED</span><div class="ad-slot-placeholder"><span>Ad placement</span><small>Shown here when advertising is enabled</small></div></aside>
+    <!-- Secondary responsive AdSense placement; connect the approved unit code here. -->
+    <aside class="ad-slot ad-slot-banner" data-ad-placement="home-banner" aria-label="Advertisements">
+      <span class="ad-slot-label">Advertisements</span>
+      <div class="ad-slot-placeholder"><strong>Ad space reserved</strong><small>This banner will show after AdSense is connected</small></div>
+    </aside>
 
-    <section id="puzzle-challenge" class="elo-launch" aria-labelledby="elo-heading">
-      <div class="elo-launch-copy"><div class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> THE PUZZLE LAB</div><h2 id="elo-heading">How sharp is your tactical eye?</h2><p>Work through adaptive positions and get a broad estimate of your puzzle-solving strength.</p><small>It is not a prediction of your Chess.com or Lichess game rating.</small></div>
-      <div class="elo-launch-actions"><label for="puzzle-count">CHALLENGE LENGTH<select id="puzzle-count"><option value="10">10 positions</option><option value="15">15 positions</option></select></label><button id="start-elo" class="go" type="button">Start the challenge <span aria-hidden="true">→</span></button></div>
-      <span class="elo-launch-watermark" aria-hidden="true">♞</span>
-    </section>
-
-    <!-- Secondary responsive AdSense placement for future approved units. -->
-    <aside class="ad-slot ad-slot-feature" data-ad-placement="home-feature" aria-label="Sponsored content"><span class="ad-slot-label">SPONSORED</span><div class="ad-slot-placeholder"><span>Ad placement</span><small>Responsive space for a future display unit</small></div></aside>
-
-    <section id="collection" class="library-section" aria-labelledby="library-heading">
-      <div class="section-heading"><div><div class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> YOUR PRIVATE COLLECTION</div><h2 id="library-heading">Rivals you’ve met.</h2><p>Saved to this browser, ready whenever you are.</p></div><a id="collection-cta" class="collection-link" href="#form">+ Build a rival</a></div>
+    <section class="library-section" aria-labelledby="library-heading">
+      <div class="section-heading"><div><div class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> YOUR COLLECTION</div><h2 id="library-heading">Your GhostMates<span class="heading-period">.</span></h2></div><span class="collection-mark" aria-hidden="true">♟</span></div>
       <div id="library" class="library-grid"></div>
     </section>
-    <footer class="site-footer"><span>GhostMate is an independent chess project. · <a href="privacy.html">Privacy</a></span><span><a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">Stockfish.js</a> (GPLv3) · <a href="https://github.com/Ghost-Mate/Ghost-Mate.github.io" target="_blank" rel="noreferrer">Open source</a></span></footer>
-  </main>
+    <footer class="site-footer"><span>Made for the love of the game. · <a href="privacy.html">Privacy</a></span><span>Independent project · <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">Powered by Stockfish.js</a></span></footer>
+  </section>
 
   <main id="elo-mode" class="elo-mode" hidden>
     <div class="elo-heading"><button id="elo-back" class="back-link" type="button">← Ghost library</button><span class="elo-progress" id="elo-progress">Puzzle 1 of 10</span></div>
@@ -113,7 +85,7 @@
       <div class="elo-topline"><span id="elo-theme">TACTIC</span><span id="elo-rating">RATED PUZZLE</span></div>
       <div id="elo-board" class="elo-board" role="grid" tabindex="0" aria-label="Chess puzzle board. Use arrow keys to navigate and Enter to select a square."></div>
       <div id="elo-feedback" class="elo-feedback" role="status" aria-live="polite" hidden></div>
-      <div class="elo-ghost"><svg class="lil-ghost-art" viewBox="0 0 64 68" aria-hidden="true"><path class="ghost-cloak" d="M10 55V31C10 17 19 7 32 7s22 10 22 24v24l-8-5-7 8-7-7-8 7-7-8z"/><path class="ghost-tuft" d="M28 9c-1-6 2-9 7-8 4 1 4 5 2 9"/><ellipse class="ghost-eye" cx="25" cy="31" rx="2.6" ry="3.5"/><ellipse class="ghost-eye" cx="40" cy="31" rx="2.6" ry="3.5"/><path class="ghost-smile" d="M28 39q4 5 9 0"/><circle class="ghost-cheek" cx="19" cy="38" r="2.2"/><circle class="ghost-cheek" cx="46" cy="38" r="2.2"/></svg><div><b>Lil Ghost</b><p id="elo-comment" aria-live="polite">Find the best move.</p></div></div>
+      <div class="elo-ghost"><span aria-hidden="true">👻</span><div><b>Lil Ghost</b><p id="elo-comment" aria-live="polite">Find the best move.</p></div></div>
       <div class="elo-actions"><button id="elo-hint" type="button">Hint</button><button id="elo-next" type="button" hidden>Next puzzle →</button></div>
       <div id="elo-result" class="elo-result" hidden></div>
     </section>
@@ -131,7 +103,7 @@
       </section>
       <aside class="game-sidebar" aria-label="Game tools">
         <div class="sidebar-title"><span class="eyebrow small-eyebrow"><span class="eyebrow-line"></span> AT THE BOARD</span><span class="sidebar-spark">✦</span></div>
-        <div class="coach-card"><div class="coach-head"><div><span class="coach-icon" aria-hidden="true">G</span><b>Lil Ghost</b></div><label class="switch"><input type="checkbox" id="coach" checked><span class="switch-track"></span><span class="sr-only">Toggle coach</span></label></div><p class="coach-description">Hints are here when you ask for them.</p><div id="meter" aria-label="Position evaluation"><i></i></div><div id="advice" class="advice-text" aria-live="polite">Your move. Ask me if you need help.</div><div class="row coach-actions"><button id="hint" type="button">Hint <span aria-hidden="true">↗</span></button><button id="show" type="button">Best move <span aria-hidden="true">✦</span></button></div></div>
+        <div class="coach-card"><div class="coach-head"><div><span class="coach-icon">✦</span><b>Lil Ghost</b></div><label class="switch"><input type="checkbox" id="coach" checked><span class="switch-track"></span><span class="sr-only">Toggle coach</span></label></div><p class="coach-description">A gentle nudge when you want one.</p><div id="meter" aria-label="Position evaluation"><i></i></div><div id="advice" class="advice-text" aria-live="polite">Your move. Ask me if you need help.</div><div class="row coach-actions"><button id="hint" type="button">Hint <span aria-hidden="true">↗</span></button><button id="show" type="button">Best move <span aria-hidden="true">✦</span></button></div></div>
         <div class="card spots-card" id="spots"></div>
         <div class="moves-card"><div class="moves-heading"><span>MOVE HISTORY</span><span class="moves-symbol">↗</span></div><p id="moves">Your game begins with the first move.</p></div>
         <div class="game-actions"><div class="row"><button id="undo" type="button">↶ &nbsp;Take back</button><button id="resign" type="button">Resign</button></div><div class="row"><button id="rematch" type="button">↻ &nbsp;Rematch</button><button id="share" type="button" hidden>Share result ↗</button></div><button id="analyse" class="analyse-button" type="button" hidden>♟ &nbsp; Analyse game</button></div>
@@ -140,6 +112,7 @@
     </div>
     <footer class="play-footer">A GhostMate is a playful imitation built from public games, not the real person. &nbsp;·&nbsp; <a href="privacy.html">Privacy</a> · <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">Stockfish.js</a> (GPLv3)</footer>
   </main>
-  <script type="module" src="app.js?v=20261213-clubhouse"></script>
+  <button id="lil-ghost" class="lil-ghost-floater" type="button" aria-label="Lil Ghost. Drag to move, or activate for Dance and Remove." aria-controls="lil-ghost-menu" aria-expanded="false" title="Drag to move. Click for Dance or Remove."><svg class="lil-ghost-art" viewBox="0 0 64 68" aria-hidden="true"><path class="ghost-cloak" d="M10 55V31C10 17 19 7 32 7s22 10 22 24v24l-8-5-7 8-7-7-8 7-7-8z"/><path class="ghost-tuft" d="M28 9c-1-6 2-9 7-8 4 1 4 5 2 9"/><ellipse class="ghost-eye" cx="25" cy="31" rx="2.6" ry="3.5"/><ellipse class="ghost-eye" cx="40" cy="31" rx="2.6" ry="3.5"/><path class="ghost-smile" d="M28 39q4 5 9 0"/><circle class="ghost-cheek" cx="19" cy="38" r="2.2"/><circle class="ghost-cheek" cx="46" cy="38" r="2.2"/><path class="ghost-star" d="m47 13 1.5 3.4 3.5 1-3.5 1.3-1.5 3-1.3-3-3.4-1.3 3.4-1z"/></svg><span class="sr-only">Lil Ghost</span></button><div id="lil-ghost-menu" class="lil-ghost-menu" role="group" aria-label="Lil Ghost actions" hidden><button type="button" data-action="dance">Dance</button><button type="button" data-action="remove">Remove</button></div><div id="lil-ghost-speech" class="lil-ghost-speech" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="app.js?v=20261213-quiet-elo"></script>
 </body>
 </html>
