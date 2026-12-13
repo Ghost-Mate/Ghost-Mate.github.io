@@ -1,1 +1,111 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="17" fill="#173f2e"/><path d="M43 18a18 18 0 1 0 3 24h-8a10 10 0 1 1-1-17h-7v7h20V14h-7z" fill="#dceab8"/><rect x="43" y="39" width="7" height="7" rx="2" fill="#dceab8"/></svg>
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 640">
+  <defs>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b5ec68"/>
+      <stop offset="55%" stop-color="#91c94b"/>
+      <stop offset="100%" stop-color="#568c32"/>
+    </linearGradient>
+
+    <linearGradient id="body" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#f8fff0"/>
+      <stop offset="100%" stop-color="#e6f8dc"/>
+    </linearGradient>
+
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9"/>
+      <feOffset dy="9"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope=".35"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="640" rx="35" fill="#302e2b"/>
+
+  <g filter="url(#shadow)">
+
+    <!-- Top loop -->
+    <path d="M207 157
+      C166 118 171 62 205 35
+      C239 7 284 7 318 35
+      C352 62 357 118 316 157"
+      fill="none"
+      stroke="#6b9840"
+      stroke-width="43"
+      stroke-linecap="round"/>
+
+    <path d="M207 150
+      C176 115 181 69 210 45
+      C237 23 285 23 312 45
+      C341 69 346 115 315 150"
+      fill="none"
+      stroke="#a9df60"
+      stroke-width="32"
+      stroke-linecap="round"/>
+
+    <!-- Ghost outer body -->
+    <path d="M256 126
+      C167 126 102 193 102 281
+      L102 480
+      Q102 512 130 501
+      L180 462
+      L220 510
+      Q235 528 250 510
+      L256 503
+      L292 465
+      L333 510
+      Q349 528 365 510
+      L405 462
+      L454 500
+      Q482 516 482 480
+      L482 281
+      C482 193 415 126 326 126
+      Z"
+      fill="url(#green)"
+      stroke="#659c39"
+      stroke-width="5"/>
+
+    <!-- Ghost inner body -->
+    <path d="M256 150
+      C174 150 122 210 122 286
+      L122 474
+      Q122 490 136 480
+      L181 443
+      L219 486
+      Q231 500 244 486
+      L256 472
+      L294 443
+      L333 486
+      Q346 500 359 486
+      L397 443
+      L448 480
+      Q462 490 462 474
+      L462 286
+      C462 210 338 150 256 150
+      Z"
+      fill="url(#body)"/>
+
+    <!-- Eyes -->
+    <ellipse cx="204" cy="301" rx="29" ry="33" fill="#302e2b"/>
+    <ellipse cx="308" cy="301" rx="29" ry="33" fill="#302e2b"/>
+
+    <!-- Cheeks -->
+    <circle cx="163" cy="362" r="20" fill="#f58e9b"/>
+    <circle cx="349" cy="362" r="20" fill="#f58e9b"/>
+
+    <!-- Smile -->
+    <path d="M226 365
+      Q256 411 286 365"
+      fill="none"
+      stroke="#263b20"
+      stroke-width="19"
+      stroke-linecap="round"/>
+
+  </g>
+</svg>
