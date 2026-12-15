@@ -7,6 +7,8 @@ import { replaySans, classifyReview } from './lib/analysis.js';
 import { puzzles } from './lib/puzzles.js';
 import { estimatePuzzleSkill, updatePuzzleSkill } from './lib/elo.js';
 import { buildGhost, bookMove, ghostDepth, pickLine, weakSpots } from './ghost.js';
+import { beginLichessLogin, completeLichessLogin, getLinkedAccount, saveLinkedAccount, unlinkAccount, verifyChessComLocation } from './lib/accounts.js';
+import { createOnlineRoom, finishOnlineRoom, joinOnlineRoom, listPublicRooms, markOnlineRoomPlaying, supabaseConfigured } from './lib/online.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -14,6 +16,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
 let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisRun = 0, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null; let analysisPlaybackTimer=null, analysisPlaybackMs=850;
 let gameArrows = [], arrowDrag = null;
+let linkedAccount=getLinkedAccount(), sharedReplay=false, pendingChessProof=null, onlineRoom=null, pendingOnlineStart=null;
 let eloPuzzles = [], eloPuzzleCount = 10, eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloSkillEstimate = 1400, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false, eloUserSide = 'w', eloSolutionIndex = 1, eloLastMove = null, eloReplyPending = false, eloBestArrow = null, eloPointerDrag = null, eloIgnoreClickUntil = 0, gamePointerDrag = null, gameIgnoreClickUntil = 0, gameFocusSquare = -1, eloFocusSquare = -1;
 const pos = () => analysisPosition >= 0 && reviewPositions ? reviewPositions[analysisPosition] : hist[hist.length - 1].pos;
 
@@ -232,7 +235,7 @@ function playerMoveComment(m, before, after, san) {
 const save = () => cache.set('ghosts', library);
 const pct = ([s, n]) => n ? Math.round(s / n * 100) + '%' : '–';
 function showLibrary() {
-  cancelAnalysis();round++; document.body.classList.remove('analysis-open'); $('#home').hidden = false; $('#play').hidden = true; $('#elo-mode').hidden = true; $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize')));
+  cancelAnalysis();if(onlineRoom){finishOnlineRoom(onlineRoom);onlineRoom=null;}round++; document.body.classList.remove('analysis-open'); $('#home').hidden = false; $('#play').hidden = true; $('#elo-mode').hidden = true; $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize')));
   const cards = Object.values(library).map(g => {
     const first = Object.entries(g.book[new Chess().key()]?.m || {}).sort((a, b) => b[1] - a[1])[0];
     const fav = first ? new Chess().san(new Chess().fromUci(first[0])) : '–';
@@ -249,9 +252,11 @@ function showLibrary() {
 async function summon(site, user) {
   const button = $('#form button'); button.disabled = true;
   try {
-    const g = await buildGhost(site, user, t => { $('#status').textContent = t; });
+    const filterAccount=$('#head-to-head-only').checked?linkedAccount:null;
+    if(filterAccount&&filterAccount.site!==site)throw new Error(`Your linked ${filterAccount.site==='lichess'?'Lichess':'Chess.com'} account must match the selected platform.`);
+    const g = await buildGhost(site, user, t => { $('#status').textContent = t; },300,filterAccount?.username||null);
     g.record = library[g.id]?.record || g.record;
-    library[g.id] = g; await save(); $('#status').textContent = `${g.name}'s GhostMate is ready!`; sound('summon'); setupLilGhost();
+    library[g.id] = g; await save(); $('#status').textContent = filterAccount?`${g.name}'s GhostMate learned from ${g.games} public games against your account.`:`${g.name}'s GhostMate is ready!`; sound('summon'); setupLilGhost();
 showLibrary();
   } catch (e) { $('#status').textContent = e.message; }
   button.disabled = false;
@@ -272,8 +277,9 @@ const win = score => {
 
 // ---------- game ----------
 function newGame(g, color) {
-  cancelAnalysis();gameArrows=[];arrowDrag=null;ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
+  cancelAnalysis();sharedReplay=false;gameArrows=[];arrowDrag=null;ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
   document.body.classList.remove('analysis-open'); $('#home').hidden = true; $('#elo-mode').hidden = true; $('#play').hidden = false; $('#play').classList.remove('analysis-review-mobile'); $('#share').hidden = true; requestAnimationFrame(() => dispatchEvent(new Event('resize'))); $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
+  $('#undo').disabled=$('#resign').disabled=$('#rematch').disabled=false;
   $('#analyse').hidden = true; $('#analyse').disabled = false; $('#analysis-panel').hidden = true; $('#analysis-moves').replaceChildren(); $('#analysis-status').textContent = 'Reviewing the game with Stockfish.'; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null;
   const opponentAvatar = avatarNode(g, 'avatar ghost-avatar'); opponentAvatar.id = 'ghost-avatar'; $('#ghost-avatar').replaceWith(opponentAvatar);
   say(any([`Hey, it’s me. Let’s see if you know ${g.name} as well as you think.`, 'Ready for a rematch? I’ve been studying.', 'I remember how your games usually go. Surprise me.']));
@@ -299,6 +305,7 @@ async function next() {
   best = null; selected = -1; spotArrow = null;
   const end = status(); if (end) return finish(end);
   render();
+  if(onlineRoom){$('#hint').disabled=$('#show').disabled=true;$('#advice').textContent=p.turn===me?'Live match connected. Your turn.':'Waiting for the other player…';return;}
   try {
     if (p.turn !== me) {
       await new Promise(r => setTimeout(r, 500 + Math.random() * 600));
@@ -331,7 +338,9 @@ async function userMove(m) {
   const before = pos(), was = best, san = before.san(m);
   lastPlayerMove = san;
   gameArrows=[]; arrowDrag=null;
-  apply(m); $('#advice').textContent = ''; next();
+  apply(m);
+  if(onlineRoom){$('#advice').textContent='Move sent. Waiting for your opponent…';onlineRoom.send('move',{uci:before.uci(m)}).catch(e=>{$('#online-status').textContent=e.message||'The move could not be sent.';});return next();}
+  $('#advice').textContent = ''; next();
   if (!$('#coach').checked || !was || over) return;
   const id = round, after = pos();
   try {
@@ -378,7 +387,7 @@ function render() {
   renderGameArrows();
   $('#turn').textContent = `${me === 'w' ? 'WHITE' : 'BLACK'} · ${over ? 'GAME OVER' : p.turn === me ? 'YOUR TURN' : 'GHOST THINKING'}`;
   $('#moves').textContent = sans.join(' ');
-  $('#hint').disabled = $('#show').disabled = !!over || p.turn !== me;
+  $('#hint').disabled = $('#show').disabled = !!over || p.turn !== me || !!onlineRoom;
   renderSpots();
 }
 function arrow(uci) {
@@ -702,18 +711,153 @@ $('#undo').onclick = () => {
   do { hist.pop(); sans.pop(); } while (hist.length > 1 && pos().turn !== me);
   over = ''; $('#share').hidden = true; $('#advice').textContent = ''; next();
 };
-$('#resign').onclick = () => { if (!over) finish('lost'); };
+$('#resign').onclick = () => { if (!over) { if(onlineRoom)onlineRoom.send('resign',{}).catch(()=>{}); finish('lost'); } };
 $('#rematch').onclick = () => newGame(ghost, me);
+function makeSharedGameUrl() {
+  if(!ghost||!sans?.length)return location.href;
+  const data={v:1,opponent:ghost.name,rating:ghost.rating,site:ghost.site,color:me,result:['won','lost','draw'].includes(over)?over:'draw',sans};
+  const bytes=new TextEncoder().encode(JSON.stringify(data));let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
+  const token=btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
+  const url=new URL(location.origin+location.pathname);url.searchParams.set('game',token);return url.href;
+}
+function openSharedGameFromUrl() {
+  const token=new URLSearchParams(location.search).get('game');if(!token)return false;
+  try{
+    const b64=token.replace(/-/g,'+').replace(/_/g,'/'),binary=atob(b64+'='.repeat((4-b64.length%4)%4));
+    const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0)),data=JSON.parse(new TextDecoder().decode(bytes));
+    if(data?.v!==1||!Array.isArray(data.sans)||!data.sans.length||data.sans.length>800||data.sans.some(s=>typeof s!=='string'||s.length>40))throw new Error('This game link is invalid or too long.');
+    const replay=replaySans(data.sans);cancelAnalysis();sharedReplay=true;gameArrows=[];arrowDrag=null;
+    ghost={id:'shared-game',name:String(data.opponent||'GhostMate player').slice(0,40),rating:Number(data.rating)||1200,site:data.site==='lichess'?'lichess':'chesscom',book:{},record:{w:0,l:0,d:0}};
+    me=data.color==='b'?'b':'w';sans=replay.notation;hist=replay.positions.map((position,i)=>({pos:position,last:i?replay.moves[i-1]:null}));over=['won','lost','draw'].includes(data.result)?data.result:'draw';selected=-1;analysisPosition=-1;reviewPositions=null;reviewMoves=null;analysisEvaluations=null;analysisReview=null;spotArrow=null;
+    document.body.classList.remove('analysis-open');$('#home').hidden=true;$('#elo-mode').hidden=true;$('#play').hidden=false;$('#play').classList.remove('analysis-review-mobile');$('#analysis-panel').hidden=true;$('#analyse').hidden=false;$('#analyse').disabled=false;$('#share').hidden=false;$('#share').textContent='Share this game link ↗';$('#undo').disabled=$('#resign').disabled=$('#rematch').disabled=true;
+    $('#gname').textContent=ghost.name+' · shared game';document.querySelector('.match-label')?.replaceChildren(document.createTextNode('SHARED REPLAY · READ ONLY'));
+    const avatar=avatarNode(ghost,'avatar ghost-avatar');avatar.id='ghost-avatar';$('#ghost-avatar').replaceWith(avatar);
+    $('#bubble').textContent='A shared, read-only replay. Step through the moves or run the Stockfish review.';$('#advice').textContent='This game was shared by link. You can review it, but cannot change the moves.';
+    render();return true;
+  }catch(error){history.replaceState(null,'',location.origin+location.pathname);$('#status').textContent=error.message||'This shared game link could not be opened.';return false;}
+}
 $('#share').onclick = async () => {
-  const text = `${{ won: 'I just beat', lost: 'I just lost to', draw: 'I just drew with' }[over]} ${ghost.name}'s GhostMate in ${Math.ceil(sans.length / 2)} moves!`;
-  const data = { title: 'GhostMate', text, url: location.origin + location.pathname };
+  const text = `Replay my GhostMate game with ${ghost.name} (${Math.ceil(sans.length / 2)} moves). Anyone with this link can view it.`;
+  const data = { title: 'GhostMate game replay', text, url: makeSharedGameUrl() };
   try {
     if (navigator.share) await navigator.share(data);
-    else { await navigator.clipboard.writeText(`${text} ${data.url}`); $('#advice').textContent = 'Copied! Send it to your friend.'; }
+    else { await navigator.clipboard.writeText(data.url); $('#advice').textContent = 'Unlisted replay link copied. Anyone with the link can view this game.'; }
   } catch {}
 };
+
+function renderLinkedAccount(message='') {
+  const status=$('#account-status'),disconnect=$('#account-disconnect'),headToHead=$('#head-to-head-only');
+  if(linkedAccount){status.textContent=message||`Linked ${linkedAccount.site==='lichess'?'Lichess':'Chess.com'} account: @${linkedAccount.username}`;disconnect.hidden=false;}
+  else{status.textContent=message||'No account linked.';disconnect.hidden=true;headToHead.checked=false;}
+  headToHead.disabled=!linkedAccount||linkedAccount.site!==$('#site').value;
+  if(linkedAccount&&linkedAccount.site!==$('#site').value)headToHead.checked=false;
+}
+function onlineRoomHandlers(role) {
+  return {
+    onJoin:async payload=>{
+      if(!onlineRoom||role!=='host')return;
+      onlineRoom.guestName=String(payload.name||'Guest').slice(0,24);
+      await markOnlineRoomPlaying(onlineRoom);
+      await onlineRoom.send('game-start',{hostName:onlineRoom.hostName,guestName:onlineRoom.guestName});
+      $('#online-status').textContent=`@${onlineRoom.guestName} joined. Your live game is ready.`;
+      $('#bubble').textContent=`${onlineRoom.guestName} joined the room. You are White.`;
+    },
+    onStart:payload=>{if(!onlineRoom){pendingOnlineStart=payload;return;}if(role==='guest')startGuestOnlineGame(payload);},
+    onMove:payload=>{
+      if(!onlineRoom){pendingOnlineMoves.push(payload);return;}
+      const p=pos();if(p.turn===me||typeof payload.uci!=='string')return;
+      const move=p.fromUci(payload.uci);if(!move){$('#online-status').textContent='The other player sent an invalid move. The room was stopped.';return;}
+      gameArrows=[];apply(move);next();
+    },
+    onResign:()=>{if(!over)finish('won');}
+  };
+}
+function startGuestOnlineGame(payload) {
+  pendingOnlineStart=null;
+  const hostName=String(payload.hostName||'Host').slice(0,24),dummy={id:`online:${onlineRoom.roomId}`,name:hostName,rating:1200,site:'lichess',book:{},record:{w:0,l:0,d:0}};
+  onlineRoom.hostName=hostName;onlineRoom.guestName=String(payload.guestName||'Guest').slice(0,24);
+  newGame(dummy,'b');$('#undo').disabled=true;$('#resign').disabled=false;$('#rematch').disabled=true;$('#bubble').textContent=`Connected to ${hostName}. You are Black.`;$('#online-status').textContent=`Connected to @${hostName}. Your live game is ready.`;
+  for(const payload of pendingOnlineMoves.splice(0)){const p=pos(),move=typeof payload.uci==='string'?p.fromUci(payload.uci):null;if(move&&p.turn!==me){apply(move);next();}}
+}
+const pendingOnlineMoves=[];
+function startHostOnlineGame(connection,hostName,isPublic) {
+  onlineRoom={...connection,role:'host',hostName:String(hostName||'Guest').slice(0,24),isPublic};
+  const dummy={id:`online:${connection.roomId}`,name:'Opponent',rating:1200,site:'lichess',book:{},record:{w:0,l:0,d:0}};
+  const invite=new URL(location.origin+location.pathname);invite.searchParams.set('room',connection.roomId);history.replaceState(null,'',invite.href);
+  newGame(dummy,'w');$('#undo').disabled=true;$('#resign').disabled=false;$('#rematch').disabled=true;
+  $('#bubble').textContent='Waiting for your opponent. Share the invite link to start the game.';
+  const copy=()=>navigator.clipboard?.writeText(invite.href).then(()=>{$('#online-status').textContent='Invite link copied. Anyone with this invite link can join.';}).catch(()=>{});
+  copy();$('#online-status').textContent=isPublic?'Public room created. Waiting for an opponent…':'Invite-only room created. Waiting for an opponent…';
+}
+async function joinLiveRoom(roomId) {
+  if(!supabaseConfigured())throw new Error('Live rooms are not connected yet. Add the Supabase project URL and publishable key, then run the room-table SQL in the project dashboard.');
+  $('#online-status').textContent='Connecting to the live room…';
+  const displayName=$('#online-display-name').value.trim().slice(0,24)||'Guest';
+  const connection=await joinOnlineRoom(roomId,displayName,onlineRoomHandlers('guest'));
+  onlineRoom={...connection,role:'guest',hostName:'Host',guestName:displayName};
+  if(pendingOnlineStart)startGuestOnlineGame(pendingOnlineStart);
+  else $('#online-status').textContent='Connected. Waiting for the room host…';
+}
+async function createLiveRoom(isPublic) {
+  if(!supabaseConfigured())throw new Error('Live rooms are not connected yet. Add the Supabase project URL and publishable key, then run the room-table SQL in the project dashboard.');
+  $('#online-status').textContent='Creating a live room…';
+  const hostName=$('#online-display-name').value.trim().slice(0,24)||'Guest';
+  const connection=await createOnlineRoom(hostName,isPublic,onlineRoomHandlers('host'));
+  startHostOnlineGame(connection,hostName,isPublic);
+}
+async function refreshPublicRooms() {
+  const box=$('#online-public-rooms');box.replaceChildren();
+  if(!supabaseConfigured())throw new Error('Connect a Supabase project before browsing public rooms.');
+  const rooms=await listPublicRooms();
+  if(!rooms.length){box.append(el('p',{className:'online-status',textContent:'No open public rooms right now.'}));return;}
+  box.replaceChildren(...rooms.map(room=>el('div',{className:'online-public-room'},el('span',{},el('b',{textContent:`${room.host_name} · White`}),el('small',{textContent:'Open public room'})),el('button',{type:'button',textContent:'Join',onclick:()=>joinLiveRoom(room.id).catch(e=>{$('#online-status').textContent=e.message;})}))));
+}
+function setupOnlineRooms() {
+  $('#online-create-private').onclick=()=>createLiveRoom(false).catch(e=>{$('#online-status').textContent=e.message;});
+  $('#online-create-public').onclick=()=>createLiveRoom(true).catch(e=>{$('#online-status').textContent=e.message;});
+  $('#online-refresh-public').onclick=()=>refreshPublicRooms().catch(e=>{$('#online-status').textContent=e.message;});
+  $('#online-status').textContent=supabaseConfigured()?'Supabase is connected. Create an invite room or browse open games.':'Live room setup needs a Supabase project URL, publishable key, and the included SQL migration.';
+  const roomId=new URLSearchParams(location.search).get('room');if(roomId)$('#online-room-box').open=true,joinLiveRoom(roomId).catch(e=>{$('#online-status').textContent=e.message;});
+}
+function setupAccountActions() {
+  const panel=$('#account-box'),proof=$('#chesscom-proof'),nameInput=$('#chesscom-account-name');
+  $('#lichess-login').onclick=async()=>{try{await beginLichessLogin();}catch(e){panel.open=true;renderLinkedAccount(e.message||'Could not start Lichess sign-in.');}};
+  $('#chesscom-start').onclick=()=>{
+    const username=nameInput.value.trim();if(!/^[A-Za-z0-9_-]{2,30}$/.test(username)){renderLinkedAccount('Enter a valid Chess.com username.');return;}
+    const code='GM-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+    pendingChessProof={username,code,expiresAt:Date.now()+24*60*60*1000};sessionStorage.setItem('ghostmate-chesscom-proof',JSON.stringify(pendingChessProof));
+    $('#chesscom-code').textContent=code;const instructions=$('#chesscom-instructions');instructions.replaceChildren(document.createTextNode('Add this code to the Location field on your public Chess.com profile, save it, then return and verify. The public API may cache profile changes for up to 12 hours. '));
+    const link=el('a',{href:`https://www.chess.com/member/${encodeURIComponent(username)}`,target:'_blank',rel:'noreferrer',textContent:'Open profile ↗'});instructions.append(link);proof.hidden=false;renderLinkedAccount(`Verification code ready for @${username}.`);
+  };
+  $('#chesscom-confirm').onclick=async()=>{
+    try{
+      pendingChessProof||=JSON.parse(sessionStorage.getItem('ghostmate-chesscom-proof')||'null');
+      if(!pendingChessProof||pendingChessProof.expiresAt<Date.now())throw new Error('That verification code expired. Create a new code and try again.');
+      $('#chesscom-confirm').disabled=true;renderLinkedAccount('Checking the public Chess.com profile…');
+      const result=await verifyChessComLocation(pendingChessProof.username,pendingChessProof.code);
+      if(!result.verified)throw new Error('The code is not visible on the public profile yet. Check the Location field and save it; Chess.com profile data can take up to 12 hours to refresh.');
+      linkedAccount=result.account;pendingChessProof=null;sessionStorage.removeItem('ghostmate-chesscom-proof');proof.hidden=true;panel.open=false;renderLinkedAccount(`Verified Chess.com profile: @${linkedAccount.username}`);
+    }catch(e){renderLinkedAccount(e.message||'Could not verify that profile.');}
+    finally{$('#chesscom-confirm').disabled=false;}
+  };
+  $('#account-disconnect').onclick=()=>{unlinkAccount();linkedAccount=null;renderLinkedAccount('Account unlinked.');};
+  $('#site').addEventListener('change',()=>renderLinkedAccount());
+  renderLinkedAccount();
+}
+
+async function restoreAccountCallback() {
+  if(!new URLSearchParams(location.search).has('code')&&!new URLSearchParams(location.search).has('error'))return;
+  $('#account-box').open=true;renderLinkedAccount('Confirming Lichess sign-in…');
+  try{const account=await completeLichessLogin();if(account){linkedAccount=account;renderLinkedAccount(`Lichess account linked: @${account.username}`);}}
+  catch(e){renderLinkedAccount(e.message||'Lichess sign-in failed.');}
+}
 library = await cache.get('ghosts') || {};
 $('#mute').textContent = muted ? '🔇' : '🔊';
 $('#mute').setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
 showLibrary();
 setupLilGhost();
+setupAccountActions();
+setupOnlineRooms();
+await restoreAccountCallback();
+openSharedGameFromUrl();
+
