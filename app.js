@@ -190,7 +190,7 @@ async function analyseGame() {
       const gradeLabels={brilliant:'Brilliant',great:'Great',best:'Best',excellent:'Excellent',good:'Good',book:'Book',inaccuracy:'Inaccuracy',mistake:'Mistake',miss:'Miss',blunder:'Blunder'};
       const sideCard=side=>{
         const stats=analysisReview[side==='w'?'white':'black'];
-        const gradeChips=Object.entries(stats.counts).filter(([,n])=>n>0).map(([grade,n])=>el('span',{className:`analysis-stat-chip ${grade}`,textContent:`${n} ${gradeLabels[grade]||grade}`}));
+        const gradeChips=Object.entries(stats.counts).map(([grade,n])=>el('span',{className:`analysis-stat-chip ${grade}`,textContent:`${n} ${gradeLabels[grade]||grade}`}));
         return el('div',{className:'analysis-side-stats'},
           el('b',{textContent:`${side==='w'?'White':'Black'} · ${stats.accuracy==null?'—':stats.accuracy.toFixed(1)+'%'} accuracy`}),
           el('span',{textContent:`${stats.acpl==null?'—':stats.acpl.toFixed(0)+' average centipawn loss'}`}),
