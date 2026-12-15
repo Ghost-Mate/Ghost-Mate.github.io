@@ -3,7 +3,7 @@
 GhostMate is an independent chess site for turning a player's public games into a personal rematch. Build a local rival from Chess.com or Lichess games, play against their learned tendencies, review the match move by move with Stockfish, or work through a short tactical challenge.
 
 **Live site:** [ghost-mate.github.io](https://ghost-mate.github.io/)  
-**Share preview:** custom GhostMate card is available to link-preview crawlers at [`social-preview.png`](https://ghost-mate.github.io/social-preview.png).  
+**Share preview:** Lil Ghost artwork is served to link-preview crawlers at [`lil-ghost-preview.png`](https://ghost-mate.github.io/lil-ghost-preview.png).  
 **Repository:** [Ghost-Mate/Ghost-Mate.github.io](https://github.com/Ghost-Mate/Ghost-Mate.github.io)
 **Pre-redesign backup:** [backup/pre-redesign-2026-12-13](https://github.com/Ghost-Mate/Ghost-Mate.github.io/tree/backup/pre-redesign-2026-12-13)
 

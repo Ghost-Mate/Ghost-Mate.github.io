@@ -1,26 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
-  <title id="title">GhostMate — Your next chess rival, made from their games</title>
-  <desc id="desc">A forest-green chess club identity with a board, personal rivals, and move-by-move analysis.</desc>
+  <title id="title">GhostMate and Lil Ghost</title>
+  <desc id="desc">Lil Ghost, GhostMate’s friendly chess coach, beside a chessboard on a dark green background.</desc>
   <defs>
-    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8f8f2"/><stop offset="1" stop-color="#e9eee4"/></linearGradient>
-    <linearGradient id="club" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1d4c37"/><stop offset="1" stop-color="#102f23"/></linearGradient>
-    <pattern id="squares" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#7d9a81"/><rect x="60" y="60" width="60" height="60" fill="#7d9a81"/></pattern>
-    <filter id="shadow" x="-.2" y="-.2" width="1.4" height="1.5"><feGaussianBlur in="SourceAlpha" stdDeviation="15"/><feOffset dy="10"/><feComponentTransfer><feFuncA type="linear" slope=".15"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#262522"/><stop offset="1" stop-color="#34332f"/></linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#334531"/><stop offset="1" stop-color="#20271f"/></linearGradient>
+    <linearGradient id="cloak" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffef4"/><stop offset="1" stop-color="#dce7d4"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#9bcf6c" stop-opacity=".28"/><stop offset="1" stop-color="#9bcf6c" stop-opacity="0"/></radialGradient>
+    <filter id="shadow" x="-.3" y="-.3" width="1.6" height="1.7"><feGaussianBlur in="SourceAlpha" stdDeviation="17"/><feOffset dy="12"/><feComponentTransfer><feFuncA type="linear" slope=".38"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <pattern id="board" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="#82977b"/><rect x="50" y="50" width="50" height="50" fill="#82977b"/></pattern>
   </defs>
-  <rect width="1200" height="630" fill="url(#paper)"/>
-  <circle cx="1180" cy="52" r="370" fill="#d9e5d2" opacity=".38"/>
-  <g transform="translate(70 52)"><rect width="43" height="43" rx="12" fill="#173f2e"/><path d="M30 10a13 13 0 1 0 3 19h-6a7 7 0 1 1-1-12h-5v5h15V7h-6z" fill="#dceab8"/><text x="57" y="30" fill="#193729" font-family="Arial,sans-serif" font-size="24" font-weight="700">Ghost<tspan fill="#407152" font-weight="500">Mate</tspan></text></g>
-  <g transform="translate(764 42)"><rect width="366" height="42" rx="21" fill="#e5ebdf"/><circle cx="23" cy="21" r="5" fill="#42835d"/><text x="39" y="25" fill="#45624e" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="2">YOUR PERSONAL CHESS CLUB</text></g>
-  <text x="76" y="191" fill="#1a3426" font-family="Arial,sans-serif" font-size="58" font-weight="700" letter-spacing="-2.5">Know their game.</text>
-  <text x="76" y="260" fill="#347b56" font-family="Arial,sans-serif" font-size="58" font-weight="700" letter-spacing="-2.5">Meet your match.</text>
-  <text x="82" y="324" fill="#5e7164" font-family="Arial,sans-serif" font-size="19">Build a chess rival from public games.</text>
-  <text x="82" y="354" fill="#5e7164" font-family="Arial,sans-serif" font-size="19">Play a personal rematch. Review every move.</text>
-  <g transform="translate(82 399)"><rect width="252" height="53" rx="10" fill="#173f2e"/><text x="25" y="33" fill="#f5f6ed" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="1">BUILD A GHOSTMATE</text><path d="M218 26h-18m10-8 8 8-8 8" fill="none" stroke="#dceab8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
-  <g transform="translate(83 478)"><circle cx="6" cy="6" r="5" fill="#41815b"/><text x="20" y="10" fill="#738177" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1">PUBLIC GAMES · NO PASSWORD REQUIRED</text></g>
-  <g filter="url(#shadow)"><rect x="690" y="98" width="430" height="430" rx="26" fill="url(#club)"/><rect x="721" y="129" width="368" height="368" rx="10" fill="#e8eadc"/><rect x="721" y="129" width="368" height="368" rx="10" fill="url(#squares)"/>
-    <rect x="905" y="313" width="46" height="46" fill="#d9b95c" opacity=".58"/><rect x="951" y="221" width="46" height="46" fill="#d9b95c" opacity=".58"/><path d="M928 336q57-28 47-91" fill="none" stroke="#dceab8" stroke-width="5" stroke-linecap="round"/>
-    <g fill="#f8f7ed" stroke="#566452" stroke-width="1.5" paint-order="stroke" text-anchor="middle" font-family="'Segoe UI Symbol','DejaVu Sans',serif" font-size="48"><text x="1051" y="206">♚</text><text x="859" y="298">♞</text><text x="767" y="390">♟</text><text x="859" y="436">♟</text><text x="1051" y="482">♔</text></g>
-    <g fill="#263c31" stroke="#f8f7ed" stroke-width="1.5" paint-order="stroke" text-anchor="middle" font-family="'Segoe UI Symbol','DejaVu Sans',serif" font-size="48"><text x="951" y="206">♛</text><text x="767" y="298">♟</text><text x="1051" y="390">♞</text><text x="951" y="482">♜</text></g>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="950" cy="290" r="440" fill="url(#glow)"/>
+  <g transform="translate(72 52)"><rect width="44" height="44" rx="12" fill="#81b64c"/><path d="M13 18c0-7 5-12 13-12s14 6 14 14v15l-6-4-6 5-6-5-6 4z" fill="#f4f3e9"/><circle cx="22" cy="20" r="2" fill="#302e2b"/><circle cx="32" cy="20" r="2" fill="#302e2b"/><text x="58" y="30" fill="#f1f0ed" font-family="Arial,sans-serif" font-size="25" font-weight="700">Ghost<tspan fill="#b7d88e" font-weight="500">Mate</tspan></text></g>
+  <g transform="translate(78 169)">
+    <rect width="222" height="34" rx="17" fill="#81b64c" fill-opacity=".14" stroke="#81b64c" stroke-opacity=".34"/>
+    <circle cx="18" cy="17" r="4" fill="#a8d77b"/><text x="32" y="21" fill="#c4e3a1" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.3">MEET YOUR CHESS COACH</text>
+    <text x="0" y="105" fill="#f1f0ed" font-family="Arial,sans-serif" font-size="61" font-weight="700" letter-spacing="-2.8">This is</text>
+    <text x="0" y="174" fill="#9ccc65" font-family="Arial,sans-serif" font-size="61" font-weight="700" letter-spacing="-2.8">Lil Ghost.</text>
+    <text x="4" y="224" fill="#d0cec6" font-family="Arial,sans-serif" font-size="19">A tiny chess coach with big reactions.</text>
+    <text x="4" y="256" fill="#aaa79f" font-family="Arial,sans-serif" font-size="16">Play your friend. Review every move together.</text>
+    <g transform="translate(0 303)"><rect width="226" height="49" rx="9" fill="#81b64c"/><text x="22" y="31" fill="#20251a" font-family="Arial,sans-serif" font-size="13" font-weight="700" letter-spacing=".7">PLAY WITH GHOSTMATE</text><path d="M195 24h15m-7-7 7 7-7 7" fill="none" stroke="#20251a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <text x="2" y="396" fill="#8d8a82" font-family="Arial,sans-serif" font-size="11" letter-spacing="1">GHOST-MATE.GITHUB.IO</text>
   </g>
-  <g transform="translate(664 510)"><rect width="482" height="52" rx="13" fill="#fffefa" stroke="#dce3da"/><text x="24" y="32" fill="#367452" font-family="Arial,sans-serif" font-size="13" font-weight="700">PLAY</text><circle cx="86" cy="26" r="2" fill="#a7b3a8"/><text x="103" y="32" fill="#367452" font-family="Arial,sans-serif" font-size="13" font-weight="700">REVIEW</text><circle cx="184" cy="26" r="2" fill="#a7b3a8"/><text x="201" y="32" fill="#367452" font-family="Arial,sans-serif" font-size="13" font-weight="700">IMPROVE</text><text x="329" y="32" fill="#829084" font-family="Arial,sans-serif" font-size="11">ghost-mate.github.io</text></g>
+  <g filter="url(#shadow)">
+    <rect x="682" y="62" width="448" height="506" rx="28" fill="url(#card)" stroke="#ffffff" stroke-opacity=".12"/>
+    <rect x="704" y="84" width="404" height="462" rx="18" fill="#272a24"/>
+    <circle cx="906" cy="289" r="190" fill="url(#glow)"/>
+    <rect x="728" y="362" width="356" height="150" rx="11" fill="#e9e5d7"/>
+    <rect x="728" y="362" width="356" height="150" rx="11" fill="url(#board)" opacity=".8"/>
+    <g opacity=".55" fill="#dfc45d"><rect x="878" y="362" width="50" height="50"/><rect x="978" y="412" width="50" height="50"/></g>
+    <path d="M903 386q46-14 90 44" fill="none" stroke="#b6e589" stroke-width="6" stroke-linecap="round"/>
+    <path d="m981 420 14 12-18 2" fill="#b6e589"/>
+    <g filter="url(#shadow)">
+      <path d="M804 352V248c0-69 41-119 102-119s102 50 102 119v104l-22-15-23 22-24-21-26 22-25-22-24 21-23-22z" fill="url(#cloak)" stroke="#9bb48c" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M892 137c-5-20 1-32 14-34 13-2 20 10 14 28" fill="#dce7d4" stroke="#9bb48c" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="869" cy="238" rx="8" ry="12" fill="#343832"/><ellipse cx="943" cy="238" rx="8" ry="12" fill="#343832"/>
+      <ellipse cx="840" cy="267" rx="12" ry="6" fill="#d88d82" opacity=".7"/><ellipse cx="972" cy="267" rx="12" ry="6" fill="#d88d82" opacity=".7"/>
+      <circle cx="906" cy="252" r="4" fill="#57574e"/><path d="M892 277q14 15 28 0" fill="none" stroke="#555b4e" stroke-width="4" stroke-linecap="round"/>
+      <path d="m1005 167 5 12 13 4-13 4-5 12-5-12-13-4 13-4z" fill="#e8c86d"/>
+    </g>
+    <g transform="translate(737 101)"><circle cx="7" cy="7" r="5" fill="#9ccc65"/><text x="22" y="11" fill="#c9d4bf" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.4">LIL GHOST · ENGINE COACH</text></g>
+  </g>
 </svg>
