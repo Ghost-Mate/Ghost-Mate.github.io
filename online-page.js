@@ -1,10 +1,28 @@
-import { createOnlineRoom, listPublicRooms, onlineConfigured } from './lib/online.js';
-import { getLinkedAccount } from './lib/accounts.js';
-import { PLAY_SERVER_URL } from './lib/online-config.js';
-
 const $ = selector => document.querySelector(selector);
+const PLAY_SERVER_URL = 'https://ghostmate-matchmaking.m-sp030436910.workers.dev';
+const onlineConfigured = () => /^https:\/\/[a-z0-9.-]+\.workers\.dev$/i.test(PLAY_SERVER_URL);
 const home = new URL('./index.html', location.href);
 let serverReady = false;
+
+function getLinkedAccount() {
+  try {
+    const account = JSON.parse(localStorage.getItem('ghostmate-linked-account') || 'null');
+    return account && ['lichess', 'chesscom'].includes(account.site) && account.username ? account : null;
+  } catch { return null; }
+}
+async function apiRequest(path, options = {}) {
+  let response;
+  try { response = await fetch(`${PLAY_SERVER_URL}${path}`, { ...options, headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } }); }
+  catch { throw new Error('Could not reach the live game server. Check your connection and try again.'); }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `The game server returned ${response.status}.`);
+  return data;
+}
+async function createOnlineRoom(hostName, isPublic) {
+  const data = await apiRequest('/api/rooms', { method: 'POST', body: JSON.stringify({ hostName: String(hostName || 'Guest').slice(0, 24), isPublic: !!isPublic }) });
+  return { roomId: data.id, isPublic: !!isPublic, hostName: String(hostName || 'Guest').slice(0, 24) };
+}
+async function listPublicRooms() { return (await apiRequest('/api/rooms')).rooms || []; }
 
 function localLimit(key, gap = 5000) {
   const storeKey = `ghostmate-online-limit-${key}`, now = Date.now();
