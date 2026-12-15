@@ -8,7 +8,7 @@ import { puzzles } from './lib/puzzles.js';
 import { estimatePuzzleSkill, updatePuzzleSkill } from './lib/elo.js';
 import { buildGhost, bookMove, ghostDepth, pickLine, weakSpots } from './ghost.js';
 import { beginLichessLogin, completeLichessLogin, getLinkedAccount, getPublicAccountProfile, saveLinkedAccount, unlinkAccount, verifyChessComLocation } from './lib/accounts.js';
-import { createOnlineRoom, finishOnlineRoom, joinOnlineRoom, listPublicRooms, markOnlineRoomPlaying, supabaseConfigured } from './lib/online.js';
+import { finishOnlineRoom, openOnlineRoom, onlineConfigured } from './lib/online.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -306,7 +306,7 @@ async function next() {
   best = null; selected = -1; spotArrow = null;
   const end = status(); if (end) return finish(end);
   render();
-  if(onlineRoom){$('#hint').disabled=$('#show').disabled=true;$('#advice').textContent=p.turn===me?'Live match connected. Your turn.':'Waiting for the other player…';return;}
+  if(onlineRoom){$('#hint').disabled=$('#show').disabled=true;$('#advice').textContent=!onlineRoom.ready?'Waiting for your opponent to join…':p.turn===me?'Live match connected. Your turn.':'Waiting for the other player…';return;}
   try {
     if (p.turn !== me) {
       await new Promise(r => setTimeout(r, 500 + Math.random() * 600));
@@ -336,11 +336,12 @@ function apply(m) {
   sound(m.captured ? 'capture' : 'move'); if (pos().inCheck()) sound('check');
 }
 async function userMove(m) {
+  if(onlineRoom&&!onlineRoom.ready)return;
   const before = pos(), was = best, san = before.san(m);
   lastPlayerMove = san;
   gameArrows=[]; arrowDrag=null;
   apply(m);
-  if(onlineRoom){$('#advice').textContent='Move sent. Waiting for your opponent…';onlineRoom.send('move',{uci:before.uci(m)}).catch(e=>{$('#online-status').textContent=e.message||'The move could not be sent.';});return next();}
+  if(onlineRoom){$('#advice').textContent='Move sent. Waiting for your opponent…';onlineRoom.send('move',{uci:before.uci(m)}).catch(e=>{$('#advice').textContent=e.message||'The move could not be sent.';});return next();}
   $('#advice').textContent = ''; next();
   if (!$('#coach').checked || !was || over) return;
   const id = round, after = pos();
@@ -371,7 +372,7 @@ function render() {
     const i = me === 'w' ? k : 63 - k, piece = p.board[i];
     const c = el('div', { className: 'sq' + ((i % 8 + (i >> 3)) % 2 ? '' : ' l')+(i===gameFocusSquare?' keyboard-focus':''), role:'gridcell',tabIndex:-1,ariaLabel:`${sqName(i)} ${piece?piece.toUpperCase():'empty'}`,onclick:()=>{if(performance.now()>=gameIgnoreClickUntil)click(i);}});
     c.dataset.sq = sqName(i);c.id='game-square-'+sqName(i);
-    c.onpointerdown=e=>{if(e.button!==0||!piece||colorOf(piece)!==me||p.turn!==me||over||analysisPosition>=0)return;gamePointerDrag={id:e.pointerId,from:i,cell:c,x:e.clientX,y:e.clientY,moved:false};c.setPointerCapture(e.pointerId);};
+    c.onpointerdown=e=>{if(e.button!==0||!piece||colorOf(piece)!==me||p.turn!==me||over||analysisPosition>=0||(onlineRoom&&!onlineRoom.ready))return;gamePointerDrag={id:e.pointerId,from:i,cell:c,x:e.clientX,y:e.clientY,moved:false};c.setPointerCapture(e.pointerId);};
     c.onpointermove=e=>{const d=gamePointerDrag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>6)d.moved=true;if(d.moved){const pc=d.cell.querySelector('.pc');if(pc){pc.style.transform=`translate(${dx}px,${dy}px) scale(1.12)`;pc.style.zIndex='5';}}};
     c.onpointerup=e=>{const d=gamePointerDrag;if(!d||d.id!==e.pointerId)return;gamePointerDrag=null;if(!d.moved)return;gameIgnoreClickUntil=performance.now()+350;const pc=d.cell.querySelector('.pc');if(pc){pc.style.transform='';pc.style.zIndex='';}const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-sq]');selected=d.from;if(target&&$('#board').contains(target))click(sqIndex(target.dataset.sq));else render();};
     c.onpointercancel=()=>{if(gamePointerDrag?.cell===c){gamePointerDrag=null;render();}};
@@ -448,7 +449,7 @@ function renderSpots() {
 }
 function click(i) {
   const p = pos();gameFocusSquare=i;
-  if (over || p.turn !== me) return;
+  if (over || p.turn !== me || (onlineRoom&&!onlineRoom.ready)) return;
   const m = selected >= 0 && p.moves().find(x => x.from === selected && x.to === i); // promotes to a queen
   if (m) { playerMoveComment(m, p, p.play(m), p.san(m)); return userMove(m); }
   selected = colorOf(p.board[i]) === me && selected !== i ? i : -1;
@@ -797,74 +798,51 @@ async function loadLinkedProfile() {
 }
 function onlineRoomHandlers(role) {
   return {
-    onJoin:async payload=>{
-      if(!onlineRoom||role!=='host')return;
-      onlineRoom.guestName=String(payload.name||'Guest').slice(0,24);
-      await markOnlineRoomPlaying(onlineRoom);
-      await onlineRoom.send('game-start',{hostName:onlineRoom.hostName,guestName:onlineRoom.guestName});
-      $('#online-status').textContent=`@${onlineRoom.guestName} joined. Your live game is ready.`;
-      $('#bubble').textContent=`${onlineRoom.guestName} joined the room. You are White.`;
-    },
-    onStart:payload=>{if(!onlineRoom){pendingOnlineStart=payload;return;}if(role==='guest')startGuestOnlineGame(payload);},
+    onWaiting:()=>{if(onlineRoom)$('#advice').textContent='Waiting for your opponent to join this room…';},
+    onJoin:payload=>{if(onlineRoom){onlineRoom.guestName=String(payload.name||'Guest').slice(0,24);$('#advice').textContent=`@${onlineRoom.guestName} joined. Starting the game…`; }},
+    onStart:payload=>{if(!onlineRoom){pendingOnlineStart=payload;return;}if(role==='guest')startGuestOnlineGame(payload);else startHostOnlineGame(payload);},
     onMove:payload=>{
       if(!onlineRoom){pendingOnlineMoves.push(payload);return;}
       const p=pos();if(p.turn===me||typeof payload.uci!=='string')return;
-      const move=p.fromUci(payload.uci);if(!move){$('#online-status').textContent='The other player sent an invalid move. The room was stopped.';return;}
+      const move=p.fromUci(payload.uci);if(!move){$('#advice').textContent='The other player sent an invalid move. The room was stopped.';return;}
       gameArrows=[];apply(move);next();
     },
-    onResign:()=>{if(!over)finish('won');}
+    onResign:()=>{if(!over)finish('won');},
+    onPeerLeft:()=>{if(onlineRoom&&!over){$('#advice').textContent='Your opponent disconnected. They can rejoin with the same game link.';say('Looks like your opponent lost connection. They can rejoin from the same link.');}},
+    onError:payload=>{if(payload?.message)$('#advice').textContent=payload.message;}
   };
 }
 function startGuestOnlineGame(payload) {
   pendingOnlineStart=null;
   const hostName=String(payload.hostName||'Host').slice(0,24),dummy={id:`online:${onlineRoom.roomId}`,name:hostName,rating:1200,site:'lichess',book:{},record:{w:0,l:0,d:0}};
   onlineRoom.hostName=hostName;onlineRoom.guestName=String(payload.guestName||'Guest').slice(0,24);
-  newGame(dummy,'b');$('#undo').disabled=true;$('#resign').disabled=false;$('#rematch').disabled=true;$('#bubble').textContent=`Connected to ${hostName}. You are Black.`;$('#online-status').textContent=`Connected to @${hostName}. Your live game is ready.`;
+  onlineRoom.ready=true;newGame(dummy,'b');$('#undo').disabled=true;$('#resign').disabled=false;$('#rematch').disabled=true;$('#bubble').textContent=`Connected to ${hostName}. You are Black.`;$('#advice').textContent=`You’re playing ${hostName}. Your turn begins after White’s first move.`;
   for(const payload of pendingOnlineMoves.splice(0)){const p=pos(),move=typeof payload.uci==='string'?p.fromUci(payload.uci):null;if(move&&p.turn!==me){apply(move);next();}}
 }
 const pendingOnlineMoves=[];
-function startHostOnlineGame(connection,hostName,isPublic) {
-  onlineRoom={...connection,role:'host',hostName:String(hostName||'Guest').slice(0,24),isPublic};
-  const dummy={id:`online:${connection.roomId}`,name:'Opponent',rating:1200,site:'lichess',book:{},record:{w:0,l:0,d:0}};
-  const invite=new URL(location.origin+location.pathname);invite.searchParams.set('room',connection.roomId);history.replaceState(null,'',invite.href);
-  newGame(dummy,'w');$('#undo').disabled=true;$('#resign').disabled=false;$('#rematch').disabled=true;
-  $('#bubble').textContent='Waiting for your opponent. Share the invite link to start the game.';
-  const copy=()=>navigator.clipboard?.writeText(invite.href).then(()=>{$('#online-status').textContent='Invite link copied. Anyone with this invite link can join.';}).catch(()=>{});
-  copy();$('#online-status').textContent=isPublic?'Public room created. Waiting for an opponent…':'Invite-only room created. Waiting for an opponent…';
+function startHostOnlineGame(payload) {
+  pendingOnlineStart=null;
+  const guestName=String(payload.guestName||'Opponent').slice(0,24),dummy={id:`online:${onlineRoom.roomId}`,name:guestName,rating:1200,site:'lichess',book:{},record:{w:0,l:0,d:0}};
+  onlineRoom.hostName=String(payload.hostName||onlineRoom.hostName||'Host').slice(0,24);onlineRoom.guestName=guestName;onlineRoom.ready=true;
+  newGame(dummy,'w');$('#undo').disabled=true;$('#resign').disabled=false;$('#rematch').disabled=true;$('#bubble').textContent=`You’re playing ${guestName}. You have White.`;$('#advice').textContent='Live match connected. Your turn.';
 }
-async function joinLiveRoom(roomId) {
-  if(!supabaseConfigured())throw new Error('Live rooms are not connected yet. Add the Supabase project URL and publishable key, then run the room-table SQL in the project dashboard.');
-  if(onlineRoom)throw new Error('Finish the current online room before joining another one.');
-  const quota=useLocalRateLimit('room-join',{limit:10,windowMs:15*60*1000,cooldownMs:5000});if(!quota.ok)throw new Error(`Please wait ${quota.seconds} seconds before joining another room.`);
-  $('#online-status').textContent='Connecting to the live room…';
-  const displayName=$('#online-display-name').value.trim().slice(0,24)||'Guest';
-  const connection=await joinOnlineRoom(roomId,displayName,onlineRoomHandlers('guest'));
-  onlineRoom={...connection,role:'guest',hostName:'Host',guestName:displayName};
-  if(pendingOnlineStart)startGuestOnlineGame(pendingOnlineStart);
-  else $('#online-status').textContent='Connected. Waiting for the room host…';
+function showWaitingOnlineBoard(role,roomId,name) {
+  const opponent=role==='host'?'Opponent':'Host',dummy={id:`online:${roomId}`,name:opponent,rating:1200,site:'lichess',book:{},record:{w:0,l:0,d:0}};
+  onlineRoom={roomId,role,hostName:role==='host'?name:opponent,guestName:role==='guest'?name:'',ready:false,send:async()=>{throw new Error('Connecting to the room…');},close:()=>{}};
+  newGame(dummy,role==='host'?'w':'b');$('#undo').disabled=true;$('#resign').disabled=true;$('#rematch').disabled=true;$('#advice').textContent='Waiting for your opponent to connect…';
 }
-async function createLiveRoom(isPublic) {
-  if(!supabaseConfigured())throw new Error('Live rooms are not connected yet. Add the Supabase project URL and publishable key, then run the room-table SQL in the project dashboard.');
-  if(onlineRoom)throw new Error('Finish the current online room before creating another one.');
-  const quota=useLocalRateLimit('room-create',{limit:5,windowMs:60*60*1000,cooldownMs:10000});if(!quota.ok)throw new Error(`Please wait ${quota.seconds} seconds before creating another room.`);
-  $('#online-status').textContent='Creating a live room…';
-  const hostName=$('#online-display-name').value.trim().slice(0,24)||'Guest';
-  const connection=await createOnlineRoom(hostName,isPublic,onlineRoomHandlers('host'));
-  startHostOnlineGame(connection,hostName,isPublic);
-}
-async function refreshPublicRooms() {
-  const box=$('#online-public-rooms');box.replaceChildren();
-  if(!supabaseConfigured())throw new Error('Connect a Supabase project before browsing public rooms.');
-  const rooms=await listPublicRooms();
-  if(!rooms.length){box.append(el('p',{className:'online-status',textContent:'No open public rooms right now.'}));return;}
-  box.replaceChildren(...rooms.map(room=>el('div',{className:'online-public-room'},el('span',{},el('b',{textContent:`${room.host_name} · White`}),el('small',{textContent:'Open public room'})),el('button',{type:'button',textContent:'Join',onclick:()=>joinLiveRoom(room.id).catch(e=>{$('#online-status').textContent=e.message;})}))));
-}
-function setupOnlineRooms() {
-  $('#online-create-private').onclick=()=>createLiveRoom(false).catch(e=>{$('#online-status').textContent=e.message;});
-  $('#online-create-public').onclick=()=>createLiveRoom(true).catch(e=>{$('#online-status').textContent=e.message;});
-  $('#online-refresh-public').onclick=()=>refreshPublicRooms().catch(e=>{$('#online-status').textContent=e.message;});
-  $('#online-status').textContent=supabaseConfigured()?'Supabase is connected. Create an invite room or browse open games.':'Live room setup needs a Supabase project URL, publishable key, and the included SQL migration.';
-  const roomId=new URLSearchParams(location.search).get('room');if(roomId)$('#online-room-box').open=true,joinLiveRoom(roomId).catch(e=>{$('#online-status').textContent=e.message;});
+async function setupOnlineRooms() {
+  const params=new URLSearchParams(location.search),roomId=params.get('room'),hostId=params.get('host'),role=hostId?'host':roomId?'guest':'';
+  if(!role)return;
+  if(!onlineConfigured()){$('#status').textContent='Live matchmaking is being connected. The game server is not active yet.';return;}
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(hostId||roomId)){$('#status').textContent='That game link is invalid.';return;}
+  const id=hostId||roomId,name=String(params.get('name')||'Guest').slice(0,24);
+  showWaitingOnlineBoard(role,id,name);
+  try{
+    const connection=await openOnlineRoom(id,role,name,onlineRoomHandlers(role));onlineRoom={...onlineRoom,...connection,role};
+    if(pendingOnlineStart){const start=pendingOnlineStart;role==='host'?startHostOnlineGame(start):startGuestOnlineGame(start);}
+    else $('#advice').textContent='Waiting for your opponent to connect…';
+  }catch(error){onlineRoom=null;$('#home').hidden=false;$('#play').hidden=true;$('#status').textContent=error.message;history.replaceState(null,'',location.origin+location.pathname);}
 }
 function setupAccountActions() {
   const panel=$('#account-box'),proof=$('#chesscom-proof'),nameInput=$('#chesscom-account-name');
