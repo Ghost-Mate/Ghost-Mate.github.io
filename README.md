@@ -10,7 +10,7 @@ GhostMate is an independent chess site for turning a player's public games into 
 ## Features
 
 - Create an opponent from public Chess.com or Lichess games.
-- Link a Lichess account with PKCE or verify control of a Chess.com public profile with a one-time location code. Build a rival from your public head-to-head games with a linked account.
+- Link a Lichess account with PKCE or verify control of a Chess.com public profile with a one-time location code. View available public ratings and game results in the linked profile panel. Build a rival from your public head-to-head games with a linked account.
 - See the player's profile image when the platform provides one.
 - Play a local match against the opponent's learned opening and move tendencies.
 - Review completed games with Stockfish move grades, best lines, centipawn loss, evaluation graph, per-side accuracy and grade counts, key-moment cards, and automatic move-by-move board replay with speed controls.
@@ -22,12 +22,16 @@ GhostMate is an independent chess site for turning a player's public games into 
 
 ## Privacy and external services
 
-- GhostMate saves generated opponent profiles, match records, preferences, recent puzzle history, and some engine evaluations in browser storage. It has no GhostMate account service or project database. See the [Privacy page](https://ghost-mate.github.io/privacy.html).
+- GhostMate saves generated opponent profiles, match records, preferences, recent puzzle history, and some engine evaluations in browser storage. It has no GhostMate user-account service. See the [Privacy page](https://ghost-mate.github.io/privacy.html).
 - Linked-account usernames are saved in this browser. Lichess OAuth is used only to confirm the account name; the temporary access token is revoked after confirmation. Chess.com verification checks the public profile location field and does not provide private-game access.
 - Public game data and profile images are requested from Chess.com or Lichess when a visitor creates a GhostMate. Availability depends on each platform's public endpoints and rate limits.
 - Stockfish analysis runs in the browser using the included engine files.
 - Live online rooms use Supabase Realtime Broadcast. A private room is unlisted and anyone holding its UUID invite link can join. Public rooms also appear in the lobby. Room messages are transient; public room listings expire after an hour.
 - Google Fonts are loaded from Google Fonts when a network connection is available.
+
+## Abuse and traffic limits
+
+The browser spaces out Chess.com archive requests, shares duplicate in-flight requests, and applies per-browser cooldowns to GhostMate creation, profile verification, and room actions. These checks reduce accidental bursts and casual repeated submissions; because they run in the visitor's browser, they can be cleared or bypassed and are not a security boundary. GhostMate is a static GitHub Pages site with no request-processing server. Network floods and automated traffic require hosting/CDN-level DDoS protection and rate limiting. GitHub Pages applies its own usage limits; review the [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) before moving high-traffic features onto a backend.
 
 ## Enable live rooms
 
