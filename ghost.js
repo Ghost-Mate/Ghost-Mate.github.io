@@ -18,13 +18,14 @@ export function readSan(pos, token) {
   return m;
 }
 
-async function fromChessCom(user, max, say) {
+async function fromChessCom(user, max, say, againstUser = null) {
   const out = [];
   for (const url of (await archives(user)).slice(0, 18)) {
     say(`Reading ${url.slice(-7)}… ${out.length} games`);
     for (const g of await month(url)) {
       if (g.rules !== 'chess' || g.pgn.includes('[SetUp')) continue;
       const white = g.white.username.toLowerCase() === user.toLowerCase(), me = white ? g.white : g.black, opp = white ? g.black : g.white;
+      if (againstUser && opp.username.toLowerCase() !== againstUser.toLowerCase()) continue;
       const sans = g.pgn.replace(/\[[^\]]*\]\s*\n/g, '').replace(/\{[^}]*\}/g, ' ').replace(/\d+\.+/g, ' ').split(/\s+/)
         .filter(t => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t));
       out.push({ white, name: me.username, rating: me.rating, score: me.result === 'win' ? 1 : opp.result === 'win' ? 0 : .5, sans });
@@ -34,7 +35,7 @@ async function fromChessCom(user, max, say) {
   return out;
 }
 
-async function fromLichess(user, max, say) {
+async function fromLichess(user, max, say, againstUser = null) {
   say('Asking Lichess…');
   const res = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${max}&moves=true&perfType=bullet,blitz,rapid,classical,correspondence`,
     { headers: { Accept: 'application/x-ndjson' } });
@@ -42,15 +43,19 @@ async function fromLichess(user, max, say) {
   if (res.status === 429) throw new Error('Lichess is busy. Wait one minute and try again.');
   if (!res.ok) throw new Error('Lichess error ' + res.status);
   return (await res.text()).trim().split('\n').filter(Boolean).map(JSON.parse)
-    .filter(g => g.variant === 'standard' && g.moves && !g.initialFen).map(g => {
+    .filter(g => g.variant === 'standard' && g.moves && !g.initialFen).filter(g => {
+      if (!againstUser) return true;
+      const a = g.players.white.user?.name?.toLowerCase(), b = g.players.black.user?.name?.toLowerCase();
+      return (a === user.toLowerCase() ? b : a) === againstUser.toLowerCase();
+    }).map(g => {
       const white = g.players.white.user?.name.toLowerCase() === user.toLowerCase(), color = white ? 'white' : 'black', me = g.players[color];
       return { white, name: me.user?.name || user, rating: me.rating, score: !g.winner ? .5 : g.winner === color ? 1 : 0, sans: g.moves.split(' ') };
     });
 }
 
-export async function buildGhost(site, user, say, max = 300) {
-  const games = await (site === 'lichess' ? fromLichess : fromChessCom)(user, max, say);
-  if (!games.length) throw new Error('No standard games found for this player.');
+export async function buildGhost(site, user, say, max = 300, againstUser = null) {
+  const games = await (site === 'lichess' ? fromLichess : fromChessCom)(user, max, say, againstUser);
+  if (!games.length) throw new Error(againstUser ? `No public standard games found between ${user} and ${againstUser}.` : 'No standard games found for this player.');
   const book = {}, tally = { w: [0, 0], b: [0, 0] };
   let n = 0;
   for (const g of games) {
@@ -81,7 +86,7 @@ export async function buildGhost(site, user, say, max = 300) {
       if (typeof candidate === 'string' && /^https:\/\//i.test(candidate)) avatar = candidate;
     }
   } catch { /* A profile picture is optional; the initials avatar is the fallback. */ }
-  return { id: `${site}:${user.toLowerCase()}`, site, user, name: games[0].name, avatar, games: games.length, book, tally,
+  return { id: `${site}:${user.toLowerCase()}${againstUser ? `:vs:${againstUser.toLowerCase()}` : ''}`, site, user, name: games[0].name, avatar, games: games.length, book, tally,
     rating: Math.round(recent.reduce((s, g) => s + g.rating, 0) / recent.length) || 1200, record: { w: 0, l: 0, d: 0 } };
 }
 
@@ -109,3 +114,4 @@ export function weakSpots(ghost, pos) {
     .filter(x => x.e && x.e.n >= 3 && x.e.s / x.e.n < .45)
     .sort((a, b) => a.e.s / a.e.n - b.e.s / b.e.n || b.e.n - a.e.n).slice(0, 3);
 }
+
