@@ -20,13 +20,15 @@
     <div class="eyebrow"><span class="eyebrow-line"></span> YOUR DATA</div>
     <h1>Privacy at GhostMate<span class="heading-period">.</span></h1>
     <p class="privacy-updated">Last updated <time datetime="2026-12-13">13 December 2026</time></p>
-    <p>GhostMate is a static chess website. It has no GhostMate account system, application server, or analytics service.</p>
+    <p>GhostMate is a static chess website. It has no GhostMate password service or analytics service. Optional platform linking only verifies a Chess.com or Lichess username in this browser. Live multiplayer can use the site's configured Supabase project.</p>
     <h2>Information stored in your browser</h2>
-    <p>GhostMate stores saved opponent profiles and match records in your browser. It also remembers preferences such as sound and theme, along with recently used puzzles. Stockfish position evaluations may be cached in browser storage to avoid repeating work. This information is not sent to a GhostMate server. You can remove it by clearing this site’s data in your browser settings.</p>
+    <p>GhostMate stores linked platform usernames, saved opponent profiles and match records in your browser. It also remembers preferences such as sound and theme, along with recently used puzzles. Stockfish position evaluations may be cached in browser storage to avoid repeating work. This information is not sent to a GhostMate server. You can remove it by disconnecting an account or clearing this site’s data in your browser settings.</p>
     <h2>Chess platforms and profile images</h2>
-    <p>When you enter a Chess.com or Lichess username, your browser requests public game and profile information from that platform to build a GhostMate. A profile image, when available, is loaded from the platform that hosts it. Those services receive the requests directly and handle them under their own privacy policies. GhostMate does not request passwords or private game data.</p>
+    <p>When you enter a Chess.com or Lichess username, your browser requests public game and profile information from that platform to build a GhostMate. Lichess linking uses PKCE to confirm the account name and immediately revokes the temporary OAuth token. Chess.com linking checks a one-time code in the profile’s public location field; it is not Chess.com OAuth and does not provide private-game access. A profile image, when available, is loaded from the platform that hosts it. Those services receive the requests directly and handle them under their own privacy policies. GhostMate does not request platform passwords or private game data.</p>
+    <h2>Game links</h2>
+    <p>A shared game link contains the game’s move list and replay details in its URL. Anyone with the link can view and analyse that game. The link is unlisted and is not stored in a GhostMate database.</p>
     <h2>Engine and fonts</h2>
-    <p>Chess analysis runs in your browser using the included Stockfish engine. The site loads typefaces from Google Fonts; your browser contacts Google Fonts to retrieve them.</p>
+    <p>Chess analysis runs in your browser using the included Stockfish engine. If live rooms are configured, room moves and public-room listings pass through Supabase Realtime and its database. Invite-only rooms are unlisted, but anyone holding the invite link can join; room messages are transient. Public room listings expire after one hour. The site loads typefaces from Google Fonts; your browser contacts Google Fonts to retrieve them.</p>
     <h2>Advertising</h2>
     <p>The page currently contains labeled spaces reserved for possible ads. No AdSense script or advertising cookie is loaded by GhostMate at this time. If advertising is enabled later, this notice and the site’s consent controls will need to be updated to describe the services and choices actually in use.</p>
     <h2>Questions or corrections</h2>
@@ -35,3 +37,4 @@
   <footer class="site-footer privacy-footer"><span>Made for the love of the game.</span><a href="./">Return to GhostMate</a></footer>
 </body>
 </html>
+
