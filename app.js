@@ -13,6 +13,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
 let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisRun = 0, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null;
+let gameArrows = [], arrowDrag = null;
 let eloPuzzles = [], eloPuzzleCount = 10, eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloSkillEstimate = 1400, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false, eloUserSide = 'w', eloSolutionIndex = 1, eloLastMove = null, eloReplyPending = false, eloBestArrow = null, eloPointerDrag = null, eloIgnoreClickUntil = 0, gamePointerDrag = null, gameIgnoreClickUntil = 0, gameFocusSquare = -1, eloFocusSquare = -1;
 const pos = () => analysisPosition >= 0 && reviewPositions ? reviewPositions[analysisPosition] : hist[hist.length - 1].pos;
 
@@ -230,7 +231,7 @@ const win = score => {
 
 // ---------- game ----------
 function newGame(g, color) {
-  cancelAnalysis();ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
+  cancelAnalysis();gameArrows=[];arrowDrag=null;ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
   document.body.classList.remove('analysis-open'); $('#home').hidden = true; $('#elo-mode').hidden = true; $('#play').hidden = false; $('#play').classList.remove('analysis-review-mobile'); $('#share').hidden = true; requestAnimationFrame(() => dispatchEvent(new Event('resize'))); $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
   $('#analyse').hidden = true; $('#analyse').disabled = false; $('#analysis-panel').hidden = true; $('#analysis-moves').replaceChildren(); $('#analysis-status').textContent = 'Reviewing the game with Stockfish.'; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null;
   const opponentAvatar = avatarNode(g, 'avatar ghost-avatar'); opponentAvatar.id = 'ghost-avatar'; $('#ghost-avatar').replaceWith(opponentAvatar);
@@ -288,6 +289,7 @@ function apply(m) {
 async function userMove(m) {
   const before = pos(), was = best, san = before.san(m);
   lastPlayerMove = san;
+  gameArrows=[]; arrowDrag=null;
   apply(m); $('#advice').textContent = ''; next();
   if (!$('#coach').checked || !was || over) return;
   const id = round, after = pos();
@@ -298,6 +300,11 @@ async function userMove(m) {
     setMeter(r.lines[0].score);
     $('#advice').textContent = before.uci(m) === was.pv[0] || loss < 3 ? any(['🌟 Excellent move!', '✅ Perfect. Keep going!', '🔥 Strong!'])
       : loss < 10 ? `👍 Fine. ${name} was a bit better.` : loss < 20 ? `🤔 Careful! ${name} was much better. You can take it back.` : `😱 Blunder! ${name} was the move. Press Take back.`;
+    if (before.uci(m) === was.pv[0] || loss < 3) { reactLilGhost('best'); speakLilGhost(any(['Lovely move. You spotted the point.', 'That move keeps everything together. Nicely played.', 'I like that one. Calm, clean, and strong.'])); }
+    else if (loss >= 20) { reactLilGhost('blunder'); speakLilGhost(any([`Oh! ${name} was stronger. The idea was ${before.san(top)}.`, `I think ${san} lets me off the hook. Try ${name} next time.`])); }
+    else if (loss >= 10) { reactLilGhost('worried'); speakLilGhost(`A little loose: ${name} was the more forcing move.`); }
+    else if (loss < -8) { reactLilGhost('best'); speakLilGhost(any(['Ooh, that is stronger than my plan.', 'You found a real resource there. I need to rethink.', 'Sneaky. That move changes the position in your favor.'])); }
+    else { reactLilGhost('curious'); }
     if (loss >= 20 && id <= round) say(any([`That ${san}?? You just gave me ${name}.`, `I was hoping you’d miss ${name}. Thanks! 😏`, `Oof. ${name} was hanging there the whole time.`]));
     else if (loss <= -8 && id <= round) say(any([`Wait, ${san} is actually strong. I’m a little worried now.`, `Okay, ${san} caught me off guard.`, `That’s a good move. I may need a better plan.`]));
     else if (loss < 3 && id <= round && Math.random() < .25) say(any([`You found ${name}. Nicely spotted.`, `I was hoping you’d miss that.`, `Okay, you know your way around a board.`]));
@@ -327,6 +334,7 @@ function render() {
   $('#board').replaceChildren(...cells);if(gameFocusSquare>=0)$('#board').setAttribute('aria-activedescendant','game-square-'+sqName(gameFocusSquare));
   $('#arrows').replaceChildren();
   if (spotArrow) arrow(spotArrow);
+  renderGameArrows();
   $('#turn').textContent = `${me === 'w' ? 'WHITE' : 'BLACK'} · ${over ? 'GAME OVER' : p.turn === me ? 'YOUR TURN' : 'GHOST THINKING'}`;
   $('#moves').textContent = sans.join(' ');
   $('#hint').disabled = $('#show').disabled = !!over || p.turn !== me;
@@ -341,6 +349,44 @@ function arrow(uci) {
   make('line', { x1, y1, x2: bx, y2: by, stroke: '#22d3ee', 'stroke-width': .18, opacity: .85 });
   make('polygon', { points: `${x2},${y2} ${bx - uy * .25},${by + ux * .25} ${bx + uy * .25},${by - ux * .25}`, fill: '#22d3ee' });
 }
+function renderGameArrows() {
+  const svg=$('#arrows'); if(!svg) return;
+  const colors={green:'#77bd55',red:'#e56e66',blue:'#6ca9e8',gold:'#e8c35e'};
+  const xy=s=>{const i=me==='w'?sqIndex(s):63-sqIndex(s);return [i%8+.5,(i>>3)+.5];};
+  for(const item of [...gameArrows,...(arrowDrag?.to?[{from:arrowDrag.from,to:arrowDrag.to,color:arrowDrag.color,preview:true}]:[])]) {
+    const [x1,y1]=xy(item.from),[x2,y2]=xy(item.to),d=Math.hypot(x2-x1,y2-y1);
+    if(!d) continue;
+    const ux=(x2-x1)/d,uy=(y2-y1)/d,bx=x2-ux*.34,by=y2-uy*.34,color=colors[item.color]||colors.green;
+    const make=(tag,attrs)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);svg.append(n);};
+    make('line',{x1,y1,x2:bx,y2:by,stroke:color,'stroke-width':.18,opacity:item.preview?.62:.78,'stroke-linecap':'round',class:item.preview?'arrow-preview':''});
+    make('polygon',{points:`${x2},${y2} ${bx-uy*.24},${by+ux*.24} ${bx+uy*.24},${by-ux*.24}`,fill:color,opacity:item.preview?.62:.78,class:item.preview?'arrow-preview':''});
+  }
+}
+function squareAtPoint(x,y) {
+  const cell=document.elementFromPoint(x,y)?.closest('#board [data-sq]');
+  return cell&&$('#board').contains(cell)?cell.dataset.sq:null;
+}
+$('#board').addEventListener('contextmenu',e=>e.preventDefault());
+$('#board').addEventListener('pointerdown',e=>{
+  if(e.button!==2||over||analysisPosition>=0)return;
+  const from=e.target.closest('[data-sq]')?.dataset.sq;
+  if(!from||!$('#board').contains(e.target.closest('[data-sq]')))return;
+  e.preventDefault();const color=e.shiftKey?'red':e.ctrlKey?'blue':e.altKey?'gold':'green';
+  arrowDrag={from,to:from,color,pointerId:e.pointerId};render();
+});
+$('#board').addEventListener('pointermove',e=>{
+  if(!arrowDrag||e.pointerId!==arrowDrag.pointerId)return;
+  const to=squareAtPoint(e.clientX,e.clientY);if(to&&to!==arrowDrag.to){arrowDrag.to=to;render();}
+});
+addEventListener('pointerup',e=>{
+  if(!arrowDrag||e.pointerId!==arrowDrag.pointerId)return;
+  const drag=arrowDrag;arrowDrag=null;
+  if(drag.to&&drag.to!==drag.from){
+    const i=gameArrows.findIndex(a=>a.from===drag.from&&a.to===drag.to&&a.color===drag.color);
+    if(i>=0)gameArrows.splice(i,1);else gameArrows.push({from:drag.from,to:drag.to,color:drag.color});
+  }
+  render();
+});
 function renderSpots() {
   const box = $('#spots'), p = pos(); box.replaceChildren();
   if (over || p.turn !== me || !$('#coach').checked) return;
@@ -359,7 +405,13 @@ function click(i) {
 }
 
 function reactLilGhost(mood='curious') {
-  for(const pet of [$('#lil-ghost'),$('#analysis-lil-ghost')]){if(!pet)continue;pet.classList.remove('is-happy','is-worried','is-bonk');if(mood==='great'||mood==='best'||mood==='book')pet.classList.add('is-happy');else if(mood==='blunder'||mood==='miss')pet.classList.add('is-worried');}
+  const cls={great:'is-happy',best:'is-happy',book:'is-happy',blunder:'is-worried',miss:'is-worried',inaccuracy:'is-curious',mistake:'is-curious',curious:'is-curious',brilliant:'is-excited'};
+  for(const pet of [$('#lil-ghost'),$('#analysis-lil-ghost')]){
+    if(!pet)continue;
+    pet.classList.remove('is-happy','is-worried','is-bonk','is-curious','is-excited');
+    if(cls[mood])pet.classList.add(cls[mood]);
+    if(!calm){pet.classList.remove('is-reacting');void pet.offsetWidth;pet.classList.add('is-reacting');setTimeout(()=>pet.classList.remove('is-reacting'),650);}
+  }
 }
 function positionLilGhostSpeech(){
   const pet=$('#lil-ghost'),bubble=$('#lil-ghost-speech');if(!pet||!bubble||bubble.hidden||pet.hidden)return;
