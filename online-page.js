@@ -1,4 +1,5 @@
 import { createOnlineRoom, listPublicRooms, onlineConfigured } from './lib/online.js';
+import { getLinkedAccount } from './lib/accounts.js';
 
 const $ = selector => document.querySelector(selector);
 const home = new URL('./index.html', location.href);
@@ -15,6 +16,32 @@ function status(message, type = '') { const el = $('#online-status'); el.textCon
 function serverStatus(message, state) { const el = $('#online-server-status'); el.textContent = message; el.className = `online-server-status ${state}`.trim(); }
 function setLobbyEnabled(enabled) { $('#online-create-private').disabled = $('#online-create-public').disabled = $('#online-refresh-public').disabled = !enabled; if (!enabled) $('#online-join-confirm').disabled = true; }
 function name(field = '#online-display-name') { return ($(field)?.value.trim().replace(/[<>\u0000-\u001f]/g, '').slice(0, 24) || 'Guest'); }
+function saveName(value) { try { sessionStorage.setItem('ghostmate-online-name', value); sessionStorage.setItem('ghostmate-online-name-custom', '1'); } catch {} }
+const chessNames = ['Pawnstar','Knight Owl','Bishop Zoomies','Rook & Roll','The Checkmate Ghost','En Passant Pants','Queen Gambit','Castle Crashers','Blunder Buddy','Forklift Operator','The Cozy King','Lil Check'];
+function defaultName() {
+  const account = getLinkedAccount();
+  try {
+    if (account?.username && sessionStorage.getItem('ghostmate-online-name-custom') !== '1') {
+      const linkedName = String(account.username).replace(/[<>\u0000-\u001f]/g, '').slice(0, 24);
+      sessionStorage.setItem('ghostmate-online-name', linkedName);
+      return linkedName;
+    }
+    let value = sessionStorage.getItem('ghostmate-online-name');
+    if (!value) { value = account?.username ? String(account.username).replace(/[<>\u0000-\u001f]/g, '').slice(0, 24) : chessNames[Math.random() * chessNames.length | 0] + ' ' + (10 + Math.random() * 90 | 0); sessionStorage.setItem('ghostmate-online-name', value); }
+    return value;
+  } catch { return chessNames[Math.random() * chessNames.length | 0]; }
+}
+function setupNames() {
+  const initial = defaultName();
+  const isJoin = new URLSearchParams(location.search).has('join');
+  for (const selector of ['#online-display-name', '#online-join-display-name']) {
+    const input = $(selector); if (!input) continue;
+    input.value = initial;
+    if (selector === '#online-join-display-name' && !isJoin) continue;
+    input.addEventListener('input', () => { if (selector === '#online-display-name') { const join = $('#online-join-display-name'); if (join && !join.dataset.edited) join.value = input.value; } });
+    input.addEventListener('input', () => { input.dataset.edited = 'true'; });
+  }
+}
 
 async function refreshRooms() {
   const box = $('#online-public-rooms'), button = $('#online-refresh-public');
@@ -28,7 +55,7 @@ async function refreshRooms() {
       const info = document.createElement('span'), title = document.createElement('b'), detail = document.createElement('small');
       title.textContent = `${room.hostName} · White`; detail.textContent = 'Waiting for an opponent'; info.append(title, detail);
       const join = document.createElement('button'); join.type = 'button'; join.textContent = 'Join';
-      join.onclick = () => { const seconds = localLimit('room-join'); if (seconds) { status(`Please wait ${seconds} seconds before joining another room.`, 'error'); return; } join.disabled = true; join.textContent = 'Opening…'; location.assign(`${home.href}?room=${encodeURIComponent(room.id)}&name=${encodeURIComponent(name())}`); };
+      join.onclick = () => { const seconds = localLimit('room-join'); if (seconds) { status(`Please wait ${seconds} seconds before joining another room.`, 'error'); return; } saveName(name()); join.disabled = true; join.textContent = 'Opening…'; location.assign(`${home.href}?room=${encodeURIComponent(room.id)}`); };
       card.append(info, join); box.append(card);
     }
   } catch (error) { status(error.message, 'error'); }
@@ -40,9 +67,11 @@ async function makeRoom(isPublic, event) {
   if (seconds) { status(`Please wait ${seconds} seconds before creating another room.`, 'error'); return; }
   busy(button, true, isPublic ? 'Opening public game…' : 'Creating invite game…'); status('Preparing your room…');
   try {
-    const room = await createOnlineRoom(name(), isPublic);
+    const playerName = name();
+    saveName(playerName);
+    const room = await createOnlineRoom(playerName, isPublic);
     const invite = new URL('./online.html', location.href); invite.searchParams.set('join', room.roomId);
-    const board = new URL('./index.html', location.href); board.searchParams.set('host', room.roomId); board.searchParams.set('name', name());
+    const board = new URL('./index.html', location.href); board.searchParams.set('host', room.roomId);
     $('#online-invite-link').value = invite.href; $('#online-open-board').href = board.href;
     $('#online-created').hidden = false;
     $('#online-created-label').textContent = isPublic ? 'PUBLIC GAME INVITE' : 'PRIVATE INVITE LINK';
@@ -53,6 +82,7 @@ async function makeRoom(isPublic, event) {
 }
 
 async function initialize() {
+  setupNames();
   const joinId = new URLSearchParams(location.search).get('join');
   if (joinId) {
     $('#online-join-card').hidden = false; $('#online-lobby').hidden = true;
@@ -60,14 +90,15 @@ async function initialize() {
     if (!valid) { $('#online-join-status').textContent = 'This invite link is invalid.'; $('#online-join-confirm').disabled = true; }
     else {
       $('#online-join-status').textContent = 'You’ve been invited to a friendly match. Pick a name and join when you’re ready.';
-      $('#online-join-confirm').onclick = () => { const seconds = localLimit('room-join'); if (seconds) { status(`Please wait ${seconds} seconds before joining.`, 'error'); return; } location.assign(`${home.href}?room=${encodeURIComponent(joinId)}&name=${encodeURIComponent(name('#online-join-display-name'))}`); };
+      $('#online-join-confirm').disabled = false;
+      $('#online-join-confirm').onclick = () => { const seconds = localLimit('room-join'); if (seconds) { status(`Please wait ${seconds} seconds before joining.`, 'error'); return; } saveName(name('#online-join-display-name')); const board = new URL(home.href); board.searchParams.set('room', joinId); location.assign(board.href); };
     }
   }
   if (!onlineConfigured()) {
     serverStatus('Matchmaking server setup is required before live games can start.', 'offline');
     setLobbyEnabled(false);
     $('#online-public-rooms').replaceChildren(Object.assign(document.createElement('div'), { className: 'online-list-empty', textContent: 'Live matchmaking is not connected yet. The Cloudflare game server needs to be deployed.' }));
-    status('The lobby page is ready. I need Cloudflare access to deploy and connect the live game server.'); return;
+    status('Live games are temporarily unavailable because the matchmaking server is not configured.'); return;
   }
   try {
     const response = await fetch(`${(await import('./lib/online-config.js')).PLAY_SERVER_URL}/health`, { cache: 'no-store' });
