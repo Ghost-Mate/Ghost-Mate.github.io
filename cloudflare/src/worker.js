@@ -34,10 +34,10 @@ export default {
     const roomMatch = url.pathname.match(/^\/api\/room\/([0-9a-f-]+)$/i);
     if (roomMatch && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
       if (!await withinLimit(env.CONNECT_LIMIT, request)) return json({ error: 'Too many matchmaking connections. Please wait before reconnecting.' }, 429, cors(origin));
-      const id = roomMatch[1], role = url.searchParams.get('role'), name = cleanName(url.searchParams.get('name'));
+      const id = roomMatch[1], role = url.searchParams.get('role');
       if (!validId(id) || !['host', 'guest'].includes(role)) return json({ error: 'Invalid room link or player seat.' }, 400, cors(origin));
       const room = env.ROOM_HUB.get(env.ROOM_HUB.idFromName(id));
-      const target = new URL(request.url); target.searchParams.set('role', role); target.searchParams.set('name', name);
+      const target = new URL(request.url); target.searchParams.set('role', role); target.searchParams.delete('name');
       return room.fetch(new Request(target, request));
     }
     return json({ error: 'Not found.' }, 404, cors(origin));
@@ -64,6 +64,7 @@ export class PublicLobby {
         if (room.expiresAt <= now) await this.state.storage.delete(key);
         else rooms.push({ id: room.id, hostName: room.hostName, createdAt: room.createdAt, expiresAt: room.expiresAt });
       }
+      await this.scheduleCleanup();
       rooms.sort((a, b) => b.createdAt - a.createdAt);
       return json({ rooms: rooms.slice(0, 40) });
     }
@@ -74,12 +75,24 @@ export class PublicLobby {
       for (const [key, value] of entries) if (value.expiresAt <= now) await this.state.storage.delete(key);
       if (entries.size >= 100) return json({ error: 'The public lobby is full right now. Try again shortly.' }, 429);
       await this.state.storage.put(`room:${room.id}`, { id: room.id, hostName: cleanName(room.hostName), createdAt: now, expiresAt: room.expiresAt });
+      await this.scheduleCleanup();
       return json({ ok: true }, 201);
     }
     const id = url.pathname.match(/^\/rooms\/([0-9a-f-]+)$/i)?.[1];
-    if (id && request.method === 'DELETE' && validId(id)) { await this.state.storage.delete(`room:${id}`); return json({ ok: true }); }
+    if (id && request.method === 'DELETE' && validId(id)) { await this.state.storage.delete(`room:${id}`); await this.scheduleCleanup(); return json({ ok: true }); }
     return json({ error: 'Not found.' }, 404);
   }
+  async scheduleCleanup() {
+    const entries = await this.state.storage.list({ prefix: 'room:' }), now = Date.now();
+    let next = Infinity;
+    for (const [key, room] of entries) {
+      if (room.expiresAt <= now) await this.state.storage.delete(key);
+      else next = Math.min(next, room.expiresAt);
+    }
+    if (Number.isFinite(next)) await this.state.storage.setAlarm(next);
+    else await this.state.storage.deleteAlarm();
+  }
+  async alarm() { await this.scheduleCleanup(); }
 }
 
 export class RoomHub {
@@ -87,20 +100,12 @@ export class RoomHub {
   async fetch(request) {
     const url = new URL(request.url);
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return json({ error: 'WebSocket upgrade required.' }, 426);
-    const role = url.searchParams.get('role'), name = cleanName(url.searchParams.get('name'));
+    const role = url.searchParams.get('role');
     if (!['host', 'guest'].includes(role)) return json({ error: 'Invalid room seat.' }, 400);
     const peers = this.state.getWebSockets();
     if (peers.some(socket => socket.deserializeAttachment()?.role === role && socket.readyState === WebSocket.OPEN)) return json({ error: `A ${role} is already connected to this room.` }, 409);
     const pair = new WebSocketPair(), client = pair[0], server = pair[1];
-    this.state.acceptWebSocket(server); server.serializeAttachment({ role, name, roomId: url.pathname.split('/').pop(), connectedAt: Date.now() });
-    const all = this.state.getWebSockets().filter(socket => socket.readyState === WebSocket.OPEN);
-    const host = all.find(socket => socket.deserializeAttachment()?.role === 'host'), guest = all.find(socket => socket.deserializeAttachment()?.role === 'guest');
-    if (host && guest) {
-      this.send(host, 'room-join', { name: guest.deserializeAttachment()?.name || 'Guest' });
-      const payload = { hostName: host.deserializeAttachment()?.name || 'Host', guestName: guest.deserializeAttachment()?.name || 'Guest' };
-      this.send(host, 'game-start', payload); this.send(guest, 'game-start', payload);
-      await lobbyStub(this.env).fetch(`https://lobby/rooms/${url.pathname.split('/').pop()}`, { method: 'DELETE' }).catch(() => {});
-    } else this.send(server, 'room-waiting', { role });
+    this.state.acceptWebSocket(server); server.serializeAttachment({ role, name: null, helloReceived: false, roomId: url.pathname.split('/').pop(), connectedAt: Date.now() });
     await this.state.storage.setAlarm(Date.now() + ROOM_TTL);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -108,8 +113,23 @@ export class RoomHub {
     if (typeof message !== 'string' || message.length > 512) { socket.close(1009, 'Message too large'); return; }
     let data; try { data = JSON.parse(message); } catch { return; }
     const attachment = socket.deserializeAttachment() || {};
-    if (data.event === 'move' && typeof data.payload?.uci === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(data.payload.uci)) this.broadcast(socket, 'move', { uci: data.payload.uci });
-    else if (data.event === 'resign') this.broadcast(socket, 'resign', { role: attachment.role });
+    if (!attachment.helloReceived) {
+      if (data.event !== 'hello' || typeof data.payload?.name !== 'string') { socket.close(1008, 'Player hello required'); return; }
+      attachment.name = cleanName(data.payload.name); attachment.helloReceived = true; socket.serializeAttachment(attachment);
+      const peers = this.state.getWebSockets().filter(peer => peer.readyState === WebSocket.OPEN && peer.deserializeAttachment()?.helloReceived);
+      const host = peers.find(peer => peer.deserializeAttachment()?.role === 'host'), guest = peers.find(peer => peer.deserializeAttachment()?.role === 'guest');
+      if (host && guest) {
+        this.send(host, 'room-join', { name: guest.deserializeAttachment()?.name || 'Guest' });
+        const payload = { hostName: host.deserializeAttachment()?.name || 'Host', guestName: guest.deserializeAttachment()?.name || 'Guest' };
+        this.send(host, 'game-start', payload); this.send(guest, 'game-start', payload);
+        await lobbyStub(this.env).fetch(`https://lobby/rooms/${attachment.roomId}`, { method: 'DELETE' }).catch(() => {});
+      } else this.send(socket, 'room-waiting', { role: attachment.role });
+      return;
+    }
+    const peers = this.state.getWebSockets(), opponent = peers.find(peer => peer !== socket && peer.readyState === WebSocket.OPEN && peer.deserializeAttachment()?.helloReceived);
+    if (!opponent || !['host', 'guest'].includes(attachment.role)) return;
+    if (data.event === 'move' && typeof data.payload?.uci === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(data.payload.uci)) this.send(opponent, 'move', { uci: data.payload.uci });
+    else if (data.event === 'resign') this.send(opponent, 'resign', { role: attachment.role });
   }
   async webSocketClose(socket, code, reason) {
     const attachment = socket.deserializeAttachment() || {};
