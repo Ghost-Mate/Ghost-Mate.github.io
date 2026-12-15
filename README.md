@@ -26,23 +26,22 @@ GhostMate is an independent chess site for turning a player's public games into 
 - Linked-account usernames are saved in this browser. Lichess OAuth is used only to confirm the account name; the temporary access token is revoked after confirmation. Chess.com verification checks the public profile location field and does not provide private-game access.
 - Public game data and profile images are requested from Chess.com or Lichess when a visitor creates a GhostMate. Availability depends on each platform's public endpoints and rate limits.
 - Stockfish analysis runs in the browser using the included engine files.
-- Live online rooms use Supabase Realtime Broadcast. A private room is unlisted and anyone holding its UUID invite link can join. Public rooms also appear in the lobby. Room messages are transient; public room listings expire after an hour.
+- Live online rooms use a Cloudflare Worker and Durable Objects for WebSocket matchmaking. Private invites are unlisted bearer links; public rooms appear in a separate lobby page and expire after an hour.
 - Google Fonts are loaded from Google Fonts when a network connection is available.
 
 ## Abuse and traffic limits
 
-The browser spaces out Chess.com archive requests, shares duplicate in-flight requests, and applies per-browser cooldowns to GhostMate creation, profile verification, and room actions. These checks reduce accidental bursts and casual repeated submissions; because they run in the visitor's browser, they can be cleared or bypassed and are not a security boundary. GhostMate is a static GitHub Pages site with no request-processing server. Network floods and automated traffic require hosting/CDN-level DDoS protection and rate limiting. GitHub Pages applies its own usage limits; review the [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) before moving high-traffic features onto a backend.
+The browser spaces out Chess.com archive requests, shares duplicate in-flight requests, and applies per-browser cooldowns to GhostMate creation, profile verification, and room actions. The Cloudflare Worker also rate-limits room creation, matchmaking connections, and lobby refreshes by source IP, and limits room messages to small chess actions. Cloudflare rate-limit counters are approximate, so these controls help with abuse but are not a guarantee against large attacks. GitHub Pages still serves the static site and applies its own usage limits; review the [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). The Worker rate limits use [Cloudflare's Rate Limiting API](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
 
 ## Enable live rooms
 
-Live rooms are optional. To activate them:
+The separate [Play Online page](https://ghost-mate.github.io/online.html) and Cloudflare Worker source are included. To activate matchmaking:
 
-1. Create a Supabase project and run [`supabase/migrations/20261215_ghostmate_rooms.sql`](supabase/migrations/20261215_ghostmate_rooms.sql) in the SQL Editor.
-2. In **Project Settings → API**, copy the project URL and publishable (or legacy `anon`) key into `lib/supabase-config.js`.
-3. In the Supabase Realtime settings, allow public channels. GhostMate uses public Broadcast channels with random UUIDs as invite links; anyone who has a link can join that room.
-4. Publish the changed files. Never put a `service_role` key in this website; the browser only needs the publishable key and the migration's row-level policies.
+1. In a terminal, run `npx wrangler login`, complete Cloudflare's browser authorization, then run `npx wrangler deploy` from the `cloudflare` folder. This deploys the [Worker and Durable Object WebSocket service](https://developers.cloudflare.com/durable-objects/best-practices/websockets/).
+2. Copy the deployed `workers.dev` URL into `PLAY_SERVER_URL` in `lib/online-config.js`.
+3. Publish the site files to GitHub Pages. The online page will check the Worker health endpoint and enable room actions only when it is reachable.
 
-Without these steps, account linking and shared replay links still work, while live-room controls explain that setup is needed.
+The Worker uses Durable Objects for room coordination and Cloudflare Rate Limiting bindings configured in `cloudflare/wrangler.toml`. It needs no database key or secret in browser code. Until the Worker is deployed and its URL is set, the lobby clearly reports that matchmaking is offline.
 
 ## Guess your Elo
 
