@@ -3,5 +3,6 @@
 
 /* Online play shares the same header and dark palette as the main site. */
 .online-page .online-create-card,.online-page .online-lobby-card,.online-page .online-server-status,.online-page .online-join-card{border-radius:12px;background:var(--panel)}.online-page .online-primary{color:#182112}.online-page .online-back-link{color:var(--muted)}
+.online-status-row{display:flex;align-items:stretch;gap:8px}.online-status-row .online-server-status{flex:1}.online-retry{flex:none;align-self:center;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:11px;font-weight:700}.online-retry:hover{border-color:var(--green);color:var(--green-hi)}@media(max-width:440px){.online-status-row{flex-direction:column}.online-retry{align-self:stretch;min-height:42px}}
 
 

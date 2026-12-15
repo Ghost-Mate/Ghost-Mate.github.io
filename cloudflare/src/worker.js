@@ -1,4 +1,4 @@
-const SITE_ORIGINS = new Set(['https://ghost-mate.github.io', 'http://localhost:8788', 'http://127.0.0.1:8788']);
+const SITE_ORIGINS = new Set(['https://ghost-mate.github.io', 'https://ghostmate.github.io', 'http://localhost:8788', 'http://127.0.0.1:8788']);
 const allowedOrigin = origin => SITE_ORIGINS.has(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
 const MAX_NAME = 24, ROOM_TTL = 60 * 60 * 1000;
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });

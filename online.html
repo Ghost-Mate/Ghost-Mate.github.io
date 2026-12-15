@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="app.css?v=20261215-online-fix2">
-  <link rel="stylesheet" href="online.css?v=20261215-online-fix2">
-  <script type="module" src="online-page.js?v=20261215-online-fix2"></script>
+  <link rel="stylesheet" href="online.css?v=20261215-online-fix3">
+  <script type="module" src="online-page.js?v=20261215-online-fix3"></script>
 </head>
 <body class="online-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -23,7 +23,7 @@
       <div><h1>Play online<span>.</span></h1><p>Meet a friend over the board, or find someone ready for a game. No account needed to play.</p></div>
       <div class="online-hero-mark" aria-hidden="true"><span>♚</span><i>♟</i></div>
     </section>
-    <p id="online-server-status" class="online-server-status" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span> Connecting to matchmaking…</p>
+    <div class="online-status-row"><p id="online-server-status" class="online-server-status" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span> Connecting to matchmaking…</p><button id="online-retry" class="online-retry" type="button" hidden>Retry connection</button></div>
     <section id="online-join-card" class="online-join-card" hidden>
       <span class="online-room-pulse" aria-hidden="true"></span><div><b>Joining your game</b><small id="online-join-status">Connecting securely to the room…</small></div>
       <label class="online-join-name" for="online-join-display-name">CHESS NAME<input id="online-join-display-name" maxlength="24" placeholder="Your chess name" autocomplete="nickname"></label>

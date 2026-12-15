@@ -1,5 +1,6 @@
 import { createOnlineRoom, listPublicRooms, onlineConfigured } from './lib/online.js';
 import { getLinkedAccount } from './lib/accounts.js';
+import { PLAY_SERVER_URL } from './lib/online-config.js';
 
 const $ = selector => document.querySelector(selector);
 const home = new URL('./index.html', location.href);
@@ -14,7 +15,7 @@ function localLimit(key, gap = 5000) {
 function busy(button, value, label) { button.disabled = value; button.setAttribute('aria-busy', String(value)); button.classList.toggle('is-loading', value); if (value) { button.dataset.label ||= button.textContent; button.textContent = label; } else if (button.dataset.label) { button.textContent = button.dataset.label; delete button.dataset.label; } }
 function status(message, type = '') { const el = $('#online-status'); el.textContent = message; el.className = `online-feedback ${type}`.trim(); }
 function serverStatus(message, state) { const el = $('#online-server-status'); el.textContent = message; el.className = `online-server-status ${state}`.trim(); }
-function setLobbyEnabled(enabled) { $('#online-create-private').disabled = $('#online-create-public').disabled = $('#online-refresh-public').disabled = !enabled; if (!enabled) $('#online-join-confirm').disabled = true; }
+function setLobbyEnabled(enabled) { $('#online-create-private').disabled = $('#online-create-public').disabled = $('#online-refresh-public').disabled = !enabled; const joinId = new URLSearchParams(location.search).get('join'); if (joinId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(joinId)) $('#online-join-confirm').disabled = !enabled; }
 function name(field = '#online-display-name') { return ($(field)?.value.trim().replace(/[<>\u0000-\u001f]/g, '').slice(0, 24) || 'Guest'); }
 function saveName(value) { try { sessionStorage.setItem('ghostmate-online-name', value); sessionStorage.setItem('ghostmate-online-name-custom', '1'); } catch {} }
 const chessNames = ['Pawnstar','Knight Owl','Bishop Zoomies','Rook & Roll','The Checkmate Ghost','En Passant Pants','Queen Gambit','Castle Crashers','Blunder Buddy','Forklift Operator','The Cozy King','Lil Check'];
@@ -62,6 +63,21 @@ async function refreshRooms() {
   finally { busy(button, false, '↻'); }
 }
 
+async function checkServer() {
+  const retry = $('#online-retry');
+  retry.hidden = true; retry.disabled = true; retry.textContent = 'Checking…';
+  const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(`${PLAY_SERVER_URL}/health`, { cache: 'no-store', signal: controller.signal });
+    if (!response.ok) throw new Error(`Matchmaking server returned ${response.status}.`);
+    serverReady = true; setLobbyEnabled(true); serverStatus('Game server online · matchmaking ready', 'ready');
+    await refreshRooms();
+  } catch (error) {
+    serverReady = false; setLobbyEnabled(false); serverStatus(error.name === 'AbortError' ? 'Matchmaking timed out. Try reconnecting.' : 'Could not reach matchmaking. Check your connection and retry.', 'offline');
+    status(error.name === 'AbortError' ? 'The game server did not respond in time.' : error.message, 'error'); retry.hidden = false;
+  } finally { clearTimeout(timeout); retry.disabled = false; retry.textContent = 'Retry connection'; }
+}
+
 async function makeRoom(isPublic, event) {
   const button = event.currentTarget, seconds = localLimit('room-create', 8000);
   if (seconds) { status(`Please wait ${seconds} seconds before creating another room.`, 'error'); return; }
@@ -100,16 +116,13 @@ async function initialize() {
     $('#online-public-rooms').replaceChildren(Object.assign(document.createElement('div'), { className: 'online-list-empty', textContent: 'Live matchmaking is not connected yet. The Cloudflare game server needs to be deployed.' }));
     status('Live games are temporarily unavailable because the matchmaking server is not configured.'); return;
   }
-  try {
-    const response = await fetch(`${(await import('./lib/online-config.js')).PLAY_SERVER_URL}/health`, { cache: 'no-store' });
-    if (!response.ok) throw new Error('Matchmaking server is unavailable.');
-    serverReady = true; setLobbyEnabled(true); serverStatus('Game server online · matchmaking ready', 'ready'); await refreshRooms();
-  } catch (error) { setLobbyEnabled(false); serverStatus('Could not reach the live game server.', 'offline'); status(error.message, 'error'); }
+  await checkServer();
 }
 
 $('#online-create-private').onclick = event => makeRoom(false, event);
 $('#online-create-public').onclick = event => makeRoom(true, event);
 $('#online-refresh-public').onclick = refreshRooms;
+$('#online-retry').onclick = checkServer;
 $('#online-copy-invite').onclick = async () => { try { await navigator.clipboard.writeText($('#online-invite-link').value); status('Invite link copied. Send it to your opponent.'); } catch { $('#online-invite-link').select(); status('Select and copy the invite link.'); } };
 initialize();
 
