@@ -10,20 +10,35 @@ GhostMate is an independent chess site for turning a player's public games into 
 ## Features
 
 - Create an opponent from public Chess.com or Lichess games.
+- Link a Lichess account with PKCE or verify control of a Chess.com public profile with a one-time location code. Build a rival from your public head-to-head games with a linked account.
 - See the player's profile image when the platform provides one.
 - Play a local match against the opponent's learned opening and move tendencies.
 - Review completed games with Stockfish move grades, best lines, centipawn loss, evaluation graph, per-side accuracy and grade counts, key-moment cards, and automatic move-by-move board replay with speed controls.
 - Get engine-grounded coaching reactions during play and move review. Drag Lil Ghost around the screen, click for Dance or Remove, and hear position-aware comments based on real move evaluations.
 - Try **Guess your Elo** with 10 or 15 tactical puzzles. The result is a rough puzzle-skill estimate with a range, not a prediction of a Chess.com or Lichess game rating.
+- Share a finished game as a read-only replay link. The game record is encoded in the link; anyone who has it can view the moves and run the local analysis.
 - Draw and toggle colored arrows on desktop by right-click dragging across the board. The board keeps its original appearance. Shift, Ctrl, and Alt select red, blue, and gold.
 - Keep saved GhostMates, preferences, and recent puzzle history in this browser.
 
 ## Privacy and external services
 
 - GhostMate saves generated opponent profiles, match records, preferences, recent puzzle history, and some engine evaluations in browser storage. It has no GhostMate account service or project database. See the [Privacy page](https://ghost-mate.github.io/privacy.html).
+- Linked-account usernames are saved in this browser. Lichess OAuth is used only to confirm the account name; the temporary access token is revoked after confirmation. Chess.com verification checks the public profile location field and does not provide private-game access.
 - Public game data and profile images are requested from Chess.com or Lichess when a visitor creates a GhostMate. Availability depends on each platform's public endpoints and rate limits.
 - Stockfish analysis runs in the browser using the included engine files.
+- Live online rooms use Supabase Realtime Broadcast. A private room is unlisted and anyone holding its UUID invite link can join. Public rooms also appear in the lobby. Room messages are transient; public room listings expire after an hour.
 - Google Fonts are loaded from Google Fonts when a network connection is available.
+
+## Enable live rooms
+
+Live rooms are optional. To activate them:
+
+1. Create a Supabase project and run [`supabase/migrations/20261215_ghostmate_rooms.sql`](supabase/migrations/20261215_ghostmate_rooms.sql) in the SQL Editor.
+2. In **Project Settings → API**, copy the project URL and publishable (or legacy `anon`) key into `lib/supabase-config.js`.
+3. In the Supabase Realtime settings, allow public channels. GhostMate uses public Broadcast channels with random UUIDs as invite links; anyone who has a link can join that room.
+4. Publish the changed files. Never put a `service_role` key in this website; the browser only needs the publishable key and the migration's row-level policies.
+
+Without these steps, account linking and shared replay links still work, while live-room controls explain that setup is needed.
 
 ## Guess your Elo
 
@@ -36,3 +51,4 @@ Puzzle positions, ratings, themes, and solution lines are from the [Lichess open
 ## Credits
 
 GhostMate uses [Stockfish.js](https://github.com/nmrugg/stockfish.js), a JavaScript and WebAssembly port of the Stockfish chess engine. Stockfish is distributed under the GNU General Public License v3.0; see the included engine distribution for its license and notices.
+
