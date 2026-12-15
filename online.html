@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#262522">
+  <meta name="description" content="Find a live chess opponent or invite a friend to play on GhostMate.">
+  <title>Play Online · GhostMate</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=lil-ghost">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css?v=20261215-online">
+  <link rel="stylesheet" href="design.css?v=20261213-clubhouse">
+  <link rel="stylesheet" href="online.css?v=20261215-online">
+  <script src="theme.js?v=20261213-clubhouse" defer></script>
+  <script type="module" src="online-page.js?v=20261215-online"></script>
+</head>
+<body class="online-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar"><div class="topbar-inner"><a class="brand" href="./" aria-label="GhostMate home"><span class="brand-mark" aria-hidden="true">♟</span><span>Ghost<span class="brand-light">Mate</span></span></a><div class="topbar-right"><a class="online-back-link" href="./">← Back to GhostMate</a></div></div></header>
+  <main id="main" class="online-main">
+    <div class="online-eyebrow"><span></span> LIVE CHESS · GHOSTMATE</div>
+    <section class="online-hero">
+      <div><h1>Play online<span>.</span></h1><p>Meet a friend over the board, or find someone ready for a game. No account needed to play.</p></div>
+      <div class="online-hero-mark" aria-hidden="true"><span>♚</span><i>♟</i></div>
+    </section>
+    <p id="online-server-status" class="online-server-status" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span> Connecting to matchmaking…</p>
+    <section id="online-join-card" class="online-join-card" hidden>
+      <span class="online-room-pulse" aria-hidden="true"></span><div><b>Joining your game</b><small id="online-join-status">Connecting securely to the room…</small></div>
+      <label class="online-join-name" for="online-join-display-name">YOUR NAME<input id="online-join-display-name" maxlength="24" placeholder="Guest" autocomplete="nickname" value="Guest"></label>
+      <button id="online-join-confirm" class="online-primary" type="button">Join this game →</button>
+    </section>
+    <div id="online-lobby" class="online-lobby">
+      <section class="online-create-card">
+        <div class="online-section-kicker">YOUR NEXT GAME</div><h2>Start a match</h2><p>Create a room and share the invite link, or make it public so someone can join from the lobby.</p>
+        <label class="online-name-label" for="online-display-name">DISPLAY NAME<input id="online-display-name" maxlength="24" placeholder="Your name" autocomplete="nickname" value="Guest"></label>
+        <div class="online-create-actions"><button id="online-create-private" class="online-primary" type="button"><span aria-hidden="true">↗</span> Create invite game</button><button id="online-create-public" class="online-secondary" type="button">Open a public game</button></div>
+        <div id="online-created" class="online-created" hidden>
+          <div id="online-created-label" class="online-created-label">YOUR INVITE LINK</div><div class="online-link-row"><input id="online-invite-link" readonly aria-label="Game invite link"><button id="online-copy-invite" type="button">Copy link</button></div>
+          <a id="online-open-board" class="online-primary online-board-button" href="#">Open your board →</a>
+          <small class="online-private-note">Anyone with the invite link can join. Share it only with the person you want to play.</small>
+        </div>
+      </section>
+      <section class="online-lobby-card">
+        <div class="online-lobby-heading"><div><div class="online-section-kicker">OPEN MATCHES</div><h2>Find a player</h2></div><button id="online-refresh-public" class="online-refresh" type="button" aria-label="Refresh public matches">↻</button></div>
+        <p>Join a public room waiting for an opponent.</p>
+        <div id="online-public-rooms" class="online-public-rooms"><div class="online-list-empty">Loading open games…</div></div>
+      </section>
+    </div>
+    <p id="online-status" class="online-feedback" role="status" aria-live="polite"></p>
+    <footer class="online-footer"><span>Games run in real time. Your chess platform account is not required.</span><a href="privacy.html">Privacy</a></footer>
+  </main>
+</body>
+</html>
+
