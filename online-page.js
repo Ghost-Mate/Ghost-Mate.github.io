@@ -106,11 +106,15 @@ async function makeRoom(isPublic, event) {
     const room = await createOnlineRoom(playerName, isPublic);
     const invite = new URL('./online.html', location.href); invite.searchParams.set('join', room.roomId);
     const board = new URL('./index.html', location.href); board.searchParams.set('host', room.roomId);
+    if (isPublic) {
+      status('Open lobby created. Joining your board now so you can wait for a player.');
+      location.assign(board.href);
+      return;
+    }
     $('#online-invite-link').value = invite.href; $('#online-open-board').href = board.href;
     $('#online-created').hidden = false;
     $('#online-created-label').textContent = isPublic ? 'PUBLIC GAME INVITE' : 'PRIVATE INVITE LINK';
     status(isPublic ? 'Public room created. Open your board, then wait for a player to join.' : 'Invite room created. Share the link, then open your board.', '');
-    if (isPublic) await refreshRooms();
   } catch (error) { status(error.message, 'error'); }
   finally { busy(button, false, isPublic ? 'Open a public game' : '↗ Create invite game'); }
 }

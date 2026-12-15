@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="app.css?v=20261215-online-fix2">
-  <link rel="stylesheet" href="online.css?v=20261215-online-fix5">
+  <link rel="stylesheet" href="online.css?v=20261215-online-fix6">
 </head>
 <body>
   <header class="topbar">
@@ -44,7 +44,7 @@
         <h1>Make a GhostMate<br><span>out of your friend.</span></h1>
         <p class="hero-intro">Turn their public games into a playable rival. Learn their habits, catch their bluffs, and see what their GhostMate says when you find the right move.</p>
         <details id="account-box" class="account-box">
-          <summary><span><b id="account-summary-title">Link your chess account</b><small id="account-summary-subtitle">See public profile details and use your head-to-head games</small></span><span class="account-summary-icon" aria-hidden="true">＋</span></summary>
+          <summary><span><b id="account-summary-title">Chess account (optional)</b><small id="account-summary-subtitle">Not needed to create or play a GhostMate</small></span><span class="account-summary-icon" aria-hidden="true">＋</span></summary>
           <div class="account-box-body">
             <section id="account-profile" class="account-profile" aria-live="polite" hidden>
               <div id="account-profile-loading" class="account-profile-loading" hidden><span class="loading-spinner" aria-hidden="true"></span><span>Loading your public chess profile…</span></div>
@@ -68,10 +68,10 @@
           <label class="field-label" for="user">WHO ARE WE PLAYING?</label>
           <div class="input-row">
             <div class="select-wrap"><span class="select-icon" aria-hidden="true">♟</span><select id="site" aria-label="Chess platform"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select><span class="chevron">⌄</span></div>
-            <div class="username-wrap"><span class="at-sign" aria-hidden="true">@</span><input id="user" placeholder="username" autocomplete="off" required pattern="[A-Za-z0-9_\-]{2,30}" aria-label="Player username"></div>
+            <div class="username-wrap"><span class="at-sign" aria-hidden="true">@</span><input id="user" placeholder="public username" autocomplete="off" required pattern="[A-Za-z0-9_\-]{2,30}" aria-label="Player username"></div>
             <button class="go summon-button" type="submit"><span>Make a GhostMate</span><span aria-hidden="true">↗</span></button>
           </div>
-          <div class="form-foot"><span>Just public game data. No passwords.</span><span class="platform-note">CHESS.COM &nbsp;·&nbsp; LICHESS</span></div>
+          <div class="form-foot"><span>Public games only. No account login needed.</span><span class="platform-note">CHESS.COM &nbsp;·&nbsp; LICHESS</span></div>
           <label class="head-to-head-option"><input id="head-to-head-only" type="checkbox" disabled><span><b>Use only our games</b><small>Build this GhostMate from games between your linked account and this player.</small></span></label>
         </form>
         <p id="status" class="status-message" role="status" aria-live="polite"></p>
@@ -118,7 +118,7 @@
   </main>
 
   <main id="play" class="play-shell" hidden>
-    <div class="play-heading"><button id="back" class="back-link" type="button"><span aria-hidden="true">←</span> Ghost library</button><div class="match-label"><span class="online-dot"></span> FRIENDLY MATCH</div><span class="play-spacer"></span></div>
+    <div class="play-heading"><button id="back" class="back-link" type="button"><span aria-hidden="true">←</span> Ghost library</button><div class="match-label"><span class="online-dot"></span> FRIENDLY MATCH</div><span class="play-spacer"></span><button id="online-invite-share" class="online-game-tool" type="button" hidden>Copy invite</button><button id="online-retry-connection" class="online-game-tool" type="button" hidden>Retry connection</button></div>
     <div class="game-layout">
       <section id="left" class="board-column" aria-label="Chess game">
         <div class="player-strip opponent-strip"><span class="avatar ghost-avatar" id="ghost-avatar" aria-hidden="true">♟</span><div class="player-details"><b id="gname">GhostMate</b><span class="player-subtitle">BUILT FROM THEIR PUBLIC GAMES</span></div><span class="rating-pill">✦ &nbsp;GHOSTMATE</span></div>
@@ -151,7 +151,7 @@
     <footer class="play-footer">A GhostMate is a playful imitation built from public games, not the real person. &nbsp;·&nbsp; <a href="privacy.html">Privacy</a> · <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">Stockfish.js</a> (GPLv3)</footer>
   </main>
   <button id="lil-ghost" class="lil-ghost-floater" type="button" aria-label="Lil Ghost. Drag to move, or activate for Dance and Remove." aria-controls="lil-ghost-menu" aria-expanded="false" title="Drag to move. Click for Dance or Remove."><svg class="lil-ghost-art" viewBox="0 0 64 68" aria-hidden="true"><path class="ghost-cloak" d="M10 55V31C10 17 19 7 32 7s22 10 22 24v24l-8-5-7 8-7-7-8 7-7-8z"/><path class="ghost-tuft" d="M28 9c-1-6 2-9 7-8 4 1 4 5 2 9"/><ellipse class="ghost-eye" cx="25" cy="31" rx="2.6" ry="3.5"/><ellipse class="ghost-eye" cx="40" cy="31" rx="2.6" ry="3.5"/><path class="ghost-smile" d="M28 39q4 5 9 0"/><circle class="ghost-cheek" cx="19" cy="38" r="2.2"/><circle class="ghost-cheek" cx="46" cy="38" r="2.2"/><path class="ghost-star" d="m47 13 1.5 3.4 3.5 1-3.5 1.3-1.5 3-1.3-3-3.4-1.3 3.4-1z"/></svg><span class="sr-only">Lil Ghost</span></button><div id="lil-ghost-menu" class="lil-ghost-menu" role="group" aria-label="Lil Ghost actions" hidden><button type="button" data-action="dance">Dance</button><button type="button" data-action="remove">Remove</button></div><div id="lil-ghost-speech" class="lil-ghost-speech" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="app.js?v=20261215-online-fix2"></script>
+  <script type="module" src="app.js?v=20261215-online-fix3"></script>
 </body>
 </html>
 

@@ -235,7 +235,7 @@ function playerMoveComment(m, before, after, san) {
 const save = () => cache.set('ghosts', library);
 const pct = ([s, n]) => n ? Math.round(s / n * 100) + '%' : '–';
 function showLibrary() {
-  cancelAnalysis();if(onlineRoom){finishOnlineRoom(onlineRoom);onlineRoom=null;}round++; document.body.classList.remove('analysis-open'); $('#home').hidden = false; $('#play').hidden = true; $('#elo-mode').hidden = true; $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize')));
+  cancelAnalysis();if(onlineRoom){finishOnlineRoom(onlineRoom);onlineRoom=null;}round++; document.body.classList.remove('analysis-open'); $('#home').hidden = false; $('#play').hidden = true; $('#elo-mode').hidden = true; $('#play').classList.remove('analysis-review-mobile'); $('#online-invite-share').hidden=$('#online-retry-connection').hidden=true; requestAnimationFrame(() => dispatchEvent(new Event('resize')));
   const cards = Object.values(library).map(g => {
     const first = Object.entries(g.book[new Chess().key()]?.m || {}).sort((a, b) => b[1] - a[1])[0];
     const fav = first ? new Chess().san(new Chess().fromUci(first[0])) : '–';
@@ -250,17 +250,20 @@ function showLibrary() {
   $('#library').replaceChildren(...(cards.length ? cards : [el('div',{className:'empty-state'},el('span',{className:'empty-state-mark','aria-hidden':'true',textContent:'♟'}),el('h3',{textContent:'Your collection starts here.'}),el('p',{textContent:'Enter a public Chess.com or Lichess username above. GhostMate learns from their recent standard games and keeps the profile in this browser.'}),el('small',{textContent:'No account or private game access required.'}))]));
 }
 async function summon(site, user) {
-  const button = $('#form button'); button.disabled = true;
+  const button = $('#form button'), idleLabel = button.textContent, player = String(user || '').trim();
+  if (!player) { $('#status').textContent = 'Enter a public player username to create a GhostMate.'; $('#user').focus(); return; }
+  setLoading(button, 'Checking public games…', true);
+  $('#status').textContent = `Looking up ${player}’s public games. Account linking is optional.`;
   try {
     const quota=useLocalRateLimit(`summon-${site}`,{limit:8,windowMs:15*60*1000,cooldownMs:5000});if(!quota.ok)throw new Error(`Please wait ${quota.seconds} seconds before creating another GhostMate.`);
     const filterAccount=$('#head-to-head-only').checked?linkedAccount:null;
     if(filterAccount&&filterAccount.site!==site)throw new Error(`Your linked ${filterAccount.site==='lichess'?'Lichess':'Chess.com'} account must match the selected platform.`);
-    const g = await buildGhost(site, user, t => { $('#status').textContent = t; },300,filterAccount?.username||null);
+    const g = await buildGhost(site, player, t => { $('#status').textContent = t; },300,filterAccount?.username||null);
     g.record = library[g.id]?.record || g.record;
     library[g.id] = g; await save(); $('#status').textContent = filterAccount?`${g.name}'s GhostMate learned from ${g.games} public games against your account.`:`${g.name}'s GhostMate is ready!`; sound('summon'); setupLilGhost();
-showLibrary();
-  } catch (e) { $('#status').textContent = e.message; }
-  button.disabled = false;
+    showLibrary();
+  } catch (e) { $('#status').textContent = e.message || 'Could not create this GhostMate. Check the username and try again.'; }
+  finally { setLoading(button, idleLabel, false); }
 }
 
 // ---------- engine: one worker, requests run one after another ----------
@@ -279,6 +282,7 @@ const win = score => {
 // ---------- game ----------
 function newGame(g, color) {
   cancelAnalysis();sharedReplay=false;gameArrows=[];arrowDrag=null;ghost = g; me = color; hist = [{ pos: new Chess(), last: null }]; sans = []; over = ''; selected = -1; lastPlayerMove = '';
+  if(!onlineRoom)$('#online-invite-share').hidden=$('#online-retry-connection').hidden=true;
   document.body.classList.remove('analysis-open'); $('#home').hidden = true; $('#elo-mode').hidden = true; $('#play').hidden = false; $('#play').classList.remove('analysis-review-mobile'); $('#share').hidden = true; requestAnimationFrame(() => dispatchEvent(new Event('resize'))); $('#gname').textContent = `${g.name}'s GhostMate (${g.rating})`;
   $('#undo').disabled=$('#resign').disabled=$('#rematch').disabled=false;
   $('#analyse').hidden = true; $('#analyse').disabled = false; $('#analysis-panel').hidden = true; $('#analysis-moves').replaceChildren(); $('#analysis-status').textContent = 'Reviewing the game with Stockfish.'; analysisTask = null; analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null;
@@ -747,10 +751,18 @@ $('#share').onclick = async () => {
   } catch {}
 };
 
+$('#online-invite-share').onclick = async () => {
+  const roomId=new URLSearchParams(location.search).get('host');if(!roomId)return;
+  const invite=new URL('./online.html',location.href);invite.searchParams.set('join',roomId);
+  try{await navigator.clipboard.writeText(invite.href);$('#advice').textContent='Invite link copied. Your opponent can join while you wait here.';}
+  catch{$('#advice').textContent=invite.href;}
+};
+$('#online-retry-connection').onclick = () => location.reload();
+
 function renderLinkedAccount(message='') {
   const status=$('#account-status'),disconnect=$('#account-disconnect'),headToHead=$('#head-to-head-only'),profileBox=$('#account-profile');
-  $('#account-summary-title').textContent=linkedAccount?'Your chess profile':'Link your chess account';
-  $('#account-summary-subtitle').textContent=linkedAccount?`@${linkedAccount.username} · public ratings and game stats`:'See public profile details and use your head-to-head games';
+  $('#account-summary-title').textContent=linkedAccount?'Your chess profile':'Chess account (optional)';
+  $('#account-summary-subtitle').textContent=linkedAccount?`@${linkedAccount.username} · public ratings and game stats`:'Not needed to create or play a GhostMate';
   if(linkedAccount){status.textContent=message||`Linked ${linkedAccount.site==='lichess'?'Lichess':'Chess.com'} account: @${linkedAccount.username}`;disconnect.hidden=false;profileBox.hidden=false;loadLinkedProfile();}
   else{status.textContent=message||'No account linked.';disconnect.hidden=true;profileBox.hidden=true;accountProfile=null;accountProfileKey='';accountProfileRun++;headToHead.checked=false;}
   headToHead.disabled=!linkedAccount||linkedAccount.site!==$('#site').value;
@@ -838,11 +850,12 @@ async function setupOnlineRooms() {
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(hostId||roomId)){$('#status').textContent='That game link is invalid.';return;}
   const id=hostId||roomId,name=getOnlineDefaultName();
   showWaitingOnlineBoard(role,id,name);
+  $('#online-invite-share').hidden=role!=='host';$('#online-retry-connection').hidden=true;
   try{
     const connection=await openOnlineRoom(id,role,name,onlineRoomHandlers(role));onlineRoom={...onlineRoom,...connection,role};
     if(pendingOnlineStart){const start=pendingOnlineStart;role==='host'?startHostOnlineGame(start):startGuestOnlineGame(start);}
     else $('#advice').textContent='Waiting for your opponent to connect…';
-  }catch(error){onlineRoom=null;$('#home').hidden=false;$('#play').hidden=true;$('#status').textContent=error.message;history.replaceState(null,'',location.origin+location.pathname);}
+  }catch(error){$('#bubble').textContent='The live connection did not start.';$('#advice').textContent=`${error.message} Your room link is still available; retry the connection or go back to the lobby.`;$('#online-retry-connection').hidden=false;}
 }
 function getOnlineDefaultName() {
   const names=['Pawnstar','Knight Owl','Bishop Zoomies','Rook & Roll','The Checkmate Ghost','En Passant Pants','Queen Gambit','Castle Crashers','Blunder Buddy','Forklift Operator','The Cozy King','Lil Check'];
