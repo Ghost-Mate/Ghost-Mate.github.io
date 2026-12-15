@@ -836,13 +836,18 @@ async function setupOnlineRooms() {
   if(!role)return;
   if(!onlineConfigured()){$('#status').textContent='Live matchmaking is being connected. The game server is not active yet.';return;}
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(hostId||roomId)){$('#status').textContent='That game link is invalid.';return;}
-  const id=hostId||roomId,name=String(params.get('name')||'Guest').slice(0,24);
+  const id=hostId||roomId,name=getOnlineDefaultName();
   showWaitingOnlineBoard(role,id,name);
   try{
     const connection=await openOnlineRoom(id,role,name,onlineRoomHandlers(role));onlineRoom={...onlineRoom,...connection,role};
     if(pendingOnlineStart){const start=pendingOnlineStart;role==='host'?startHostOnlineGame(start):startGuestOnlineGame(start);}
     else $('#advice').textContent='Waiting for your opponent to connect…';
   }catch(error){onlineRoom=null;$('#home').hidden=false;$('#play').hidden=true;$('#status').textContent=error.message;history.replaceState(null,'',location.origin+location.pathname);}
+}
+function getOnlineDefaultName() {
+  const names=['Pawnstar','Knight Owl','Bishop Zoomies','Rook & Roll','The Checkmate Ghost','En Passant Pants','Queen Gambit','Castle Crashers','Blunder Buddy','Forklift Operator','The Cozy King','Lil Check'];
+  try { const account=getLinkedAccount();if(account?.username&&sessionStorage.getItem('ghostmate-online-name-custom')!=='1'){const linked=String(account.username).replace(/[<>\u0000-\u001f]/g,'').slice(0,24);sessionStorage.setItem('ghostmate-online-name',linked);return linked;}let value=sessionStorage.getItem('ghostmate-online-name'); if(!value){value=names[Math.random()*names.length|0]+' '+(10+Math.random()*90|0);sessionStorage.setItem('ghostmate-online-name',value);} return value; }
+  catch { return names[Math.random()*names.length|0]; }
 }
 function setupAccountActions() {
   const panel=$('#account-box'),proof=$('#chesscom-proof'),nameInput=$('#chesscom-account-name');
