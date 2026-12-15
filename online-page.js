@@ -14,7 +14,7 @@ function localLimit(key, gap = 5000) {
 }
 function busy(button, value, label) { button.disabled = value; button.setAttribute('aria-busy', String(value)); button.classList.toggle('is-loading', value); if (value) { button.dataset.label ||= button.textContent; button.textContent = label; } else if (button.dataset.label) { button.textContent = button.dataset.label; delete button.dataset.label; } }
 function status(message, type = '') { const el = $('#online-status'); el.textContent = message; el.className = `online-feedback ${type}`.trim(); }
-function serverStatus(message, state) { const el = $('#online-server-status'); el.textContent = message; el.className = `online-server-status ${state}`.trim(); }
+function serverStatus(message, state) { const el = $('#online-server-status'); if (!el) return; el.textContent = message; el.className = `online-server-status ${state}`.trim(); }
 function setLobbyEnabled(enabled) { $('#online-create-private').disabled = $('#online-create-public').disabled = $('#online-refresh-public').disabled = !enabled; const joinId = new URLSearchParams(location.search).get('join'); if (joinId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(joinId)) $('#online-join-confirm').disabled = !enabled; }
 function name(field = '#online-display-name') { return ($(field)?.value.trim().replace(/[<>\u0000-\u001f]/g, '').slice(0, 24) || 'Guest'); }
 function saveName(value) { try { sessionStorage.setItem('ghostmate-online-name', value); sessionStorage.setItem('ghostmate-online-name-custom', '1'); } catch {} }
@@ -65,7 +65,7 @@ async function refreshRooms() {
 
 async function checkServer() {
   const retry = $('#online-retry');
-  retry.hidden = true; retry.disabled = true; retry.textContent = 'Checking…';
+  if (retry) { retry.hidden = true; retry.disabled = true; retry.textContent = 'Checking…'; }
   const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch(`${PLAY_SERVER_URL}/health`, { cache: 'no-store', signal: controller.signal });
@@ -74,8 +74,8 @@ async function checkServer() {
     await refreshRooms();
   } catch (error) {
     serverReady = false; setLobbyEnabled(false); serverStatus(error.name === 'AbortError' ? 'Matchmaking timed out. Try reconnecting.' : 'Could not reach matchmaking. Check your connection and retry.', 'offline');
-    status(error.name === 'AbortError' ? 'The game server did not respond in time.' : error.message, 'error'); retry.hidden = false;
-  } finally { clearTimeout(timeout); retry.disabled = false; retry.textContent = 'Retry connection'; }
+    status(error.name === 'AbortError' ? 'The game server did not respond in time.' : error.message, 'error'); if (retry) retry.hidden = false;
+  } finally { clearTimeout(timeout); if (retry) { retry.disabled = false; retry.textContent = 'Retry connection'; } }
 }
 
 async function makeRoom(isPublic, event) {
@@ -122,7 +122,13 @@ async function initialize() {
 $('#online-create-private').onclick = event => makeRoom(false, event);
 $('#online-create-public').onclick = event => makeRoom(true, event);
 $('#online-refresh-public').onclick = refreshRooms;
-$('#online-retry').onclick = checkServer;
+if ($('#online-retry')) $('#online-retry').onclick = checkServer;
 $('#online-copy-invite').onclick = async () => { try { await navigator.clipboard.writeText($('#online-invite-link').value); status('Invite link copied. Send it to your opponent.'); } catch { $('#online-invite-link').select(); status('Select and copy the invite link.'); } };
-initialize();
+initialize().catch(error => {
+  serverReady = false;
+  setLobbyEnabled(false);
+  serverStatus('Matchmaking could not start. Reload this page to retry.', 'offline');
+  status(error?.message || 'The online lobby failed to start.', 'error');
+  const retry = $('#online-retry'); if (retry) retry.hidden = false;
+});
 
