@@ -186,3 +186,12 @@ body.analysis-open #lil-ghost{display:none}
  .analysis-review-mobile #analysis-status{order:1}.analysis-review-mobile #analysis-summary{order:2}.analysis-review-mobile .analysis-section-heading:not(.analysis-all-moves){order:3;flex:none}.analysis-review-mobile #analysis-key-moments{order:4;flex:none;max-height:91px}
  .analysis-review-mobile .analysis-ghost{order:5;flex:none;margin:2px 0;padding:5px}.analysis-review-mobile .analysis-timeline{order:6;flex:none}.analysis-review-mobile .analysis-all-moves{order:7;flex:none}.analysis-review-mobile #analysis-moves{order:8;flex:1;min-height:0;max-height:none}
 }
+
+@media(min-width:851px){
+ body.analysis-open .game-layout{grid-template-columns:minmax(0,1.1fr) minmax(370px,.9fr);align-items:stretch}
+ body.analysis-open .board-column{width:100%}
+ body.analysis-open .game-sidebar>:not(#analysis-panel){display:none}
+ body.analysis-open #analysis-panel{display:flex;flex-direction:column;max-height:calc(100dvh - 175px);min-height:560px}
+ body.analysis-open #analysis-summary,body.analysis-open #analysis-key-moments,body.analysis-open .analysis-ghost,body.analysis-open .analysis-timeline,body.analysis-open .analysis-all-moves{flex:none}
+ body.analysis-open #analysis-moves{flex:1;min-height:90px;max-height:none}
+}
