@@ -12,7 +12,7 @@ const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
-let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisRun = 0, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null;
+let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisRun = 0, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null; let analysisPlaybackTimer=null, analysisPlaybackMs=850;
 let gameArrows = [], arrowDrag = null;
 let eloPuzzles = [], eloPuzzleCount = 10, eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloSkillEstimate = 1400, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false, eloUserSide = 'w', eloSolutionIndex = 1, eloLastMove = null, eloReplyPending = false, eloBestArrow = null, eloPointerDrag = null, eloIgnoreClickUntil = 0, gamePointerDrag = null, gameIgnoreClickUntil = 0, gameFocusSquare = -1, eloFocusSquare = -1;
 const pos = () => analysisPosition >= 0 && reviewPositions ? reviewPositions[analysisPosition] : hist[hist.length - 1].pos;
@@ -103,18 +103,52 @@ function showAnalysisCoach(ply) {
   heading.textContent = `${item.grade} · ${item.move.color === 'w' ? 'White' : 'Black'} ${item.move.san}`;
   const pvLines=item.candidates.map(c=>c.pvText||c.san);
   const lines = pvLines.length ? ` Best line: ${pvLines[0]}.${pvLines[1]?` Alternative: ${pvLines[1]}.`:''}` : '';
-  comment.textContent = `${item.explanation} ${item.loss.toFixed(1)} percentage points lost; ${Math.round(item.cpLoss)} centipawn loss.${lines}`;
+  const moveNo=`${reviewPositions[ply-1].full}${item.move.color==='w'?'.':'…'}`, mover=item.move.color==='w'?'White':'Black';
+  const phrase=item.grade==='brilliant'?'A rare engine-approved tactical find.':item.grade==='blunder'?'This is the biggest missed chance in the position.':item.grade==='miss'?'A winning opportunity was missed.':item.grade==='mistake'?'This gives the opponent a meaningful chance.':item.grade==='inaccuracy'?'A small but measurable edge slipped away.':item.grade==='great'?'The engine’s strongest move, with a clear difference from the alternatives.':item.grade==='book'?'This follows a recognized opening line.':'A precise move that keeps the position steady.';
+  comment.textContent = `Move ${moveNo}, ${mover} ${item.move.san}. ${phrase} ${item.loss.toFixed(1)} win-chance points lost (${Math.round(item.cpLoss)} centipawns). Best was ${item.bestSan}.${lines}`;
   const bestUci=analysisEvaluations?.[ply-1]?.lines?.[0]?.pv?.[0];
   if(bestUci&&reviewPositions[ply-1]?.fromUci(bestUci)){bestButton.hidden=false;bestButton.textContent=`Show best move ${item.candidates[0]?.san||''} before ${item.move.san} ↗`;bestButton.onclick=()=>selectAnalysisPly(ply-1);}
   say(item.grade === 'blunder' || item.grade === 'miss' ? `Oof! ${item.explanation}` : item.explanation);
 }
-function selectAnalysisPly(ply) {
+function stopAnalysisPlayback() {
+  clearInterval(analysisPlaybackTimer); analysisPlaybackTimer=null;
+  const button=$('#analysis-play'); if(button){button.textContent='▶ Play';button.setAttribute('aria-label','Play the game from this position');}
+}
+function startAnalysisPlayback(reset=false) {
+  if(!reviewPositions?.length)return;
+  stopAnalysisPlayback();
+  if(reset||analysisPosition>=reviewPositions.length-1)selectAnalysisPly(0,true);
+  const button=$('#analysis-play');if(button){button.textContent='Ⅱ Pause';button.setAttribute('aria-label','Pause game replay');}
+  analysisPlaybackTimer=setInterval(()=>{
+    if(analysisPosition>=reviewPositions.length-1){stopAnalysisPlayback();return;}
+    selectAnalysisPly(analysisPosition+1,true);
+  },analysisPlaybackMs);
+}
+function renderAnalysisKeyMoments() {
+  const box=$('#analysis-key-moments');if(!box||!analysisReview)return;
+  const keyGrades=new Set(['brilliant','great','miss','blunder','mistake','inaccuracy']);
+  const moments=analysisReview.moves.map((item,i)=>({item,i})).filter(({item})=>keyGrades.has(item.grade));
+  box.replaceChildren(...(moments.length?moments.map(({item,i})=>{
+    const no=`${reviewPositions[i].full}${item.move.color==='w'?'.':'…'}`;
+    const detail=item.grade==='blunder'||item.grade==='miss'?item.explanation:`${item.explanation} Best: ${item.bestSan}.`;
+    const button=el('button',{type:'button',className:'analysis-key-moment','aria-label':`Go to ${item.grade} at move ${no} ${item.move.san}`,onclick:()=>selectAnalysisPly(i+1)},
+      el('span',{className:`analysis-grade ${item.grade}`,textContent:item.grade}),
+      el('b',{textContent:`${no} ${item.move.san}`}),
+      el('small',{textContent:detail}),
+      el('small',{className:'analysis-loss',textContent:`${item.loss.toFixed(1)} pp · ${Math.round(item.cpLoss)} CPL`}));
+    return button;
+  }):[el('p',{className:'analysis-no-moments',textContent:'No major swings. Step through the full move list to inspect every decision.'})]));
+}
+function selectAnalysisPly(ply, fromPlayback=false) {
   if (!reviewPositions) return;
+  if(!fromPlayback)stopAnalysisPlayback();
   analysisPosition = Math.max(0, Math.min(reviewPositions.length - 1, ply));
   const best = analysisEvaluations?.[analysisPosition]?.lines?.[0]?.pv?.[0];
   spotArrow = analysisPosition < reviewPositions.length - 1 && typeof best==='string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best) && reviewPositions[analysisPosition]?.fromUci(best) ? best : null;
   selected = -1; render(); updateEvalBar(analysisPosition); renderAnalysisGraph(analysisPosition); showAnalysisCoach(analysisPosition);
-  $('#analysis-ply').textContent = analysisPosition === 0 ? `Start · ${reviewMoves.length} moves` : `Position ${analysisPosition} / ${reviewMoves.length}`;
+  const currentMove=analysisReview?.moves?.[analysisPosition-1];
+  $('#analysis-ply').textContent = analysisPosition===0 ? `Start · ${reviewMoves.length} half-moves` : `${reviewPositions[analysisPosition-1].full}${currentMove?.move.color==='w'?'.':'…'} ${currentMove?.move.san||''} · ${currentMove?.grade||''}`;
+  $('#analysis-progress').textContent=`Position ${analysisPosition} of ${reviewPositions.length-1}`;
   $('#analysis-prev').disabled = analysisPosition === 0;
   $('#analysis-next').disabled = analysisPosition >= reviewPositions.length - 1;
   $('#analysis-moves').querySelectorAll('[data-position]').forEach(row => {
@@ -143,7 +177,7 @@ async function analyseGame() {
           evaluations.push({ depth: 0, lines: [{ score: position.inCheck() ? { mate: 0, winner } : { cp: 0 }, pv: [] }] });
           continue;
         }
-        const r = await think(position, 14, 450);
+        const r = await think(position, 15, 600);
         if(runId!==analysisRun)return;
         evaluations.push(r || { depth: 0, lines: [{ score: { cp: 0 }, pv: [] }] });
       }
@@ -153,16 +187,23 @@ async function analyseGame() {
       const rows = analysisReview.moves.map((_, i) => addAnalysisRow(i, analysisReview));
       list.replaceChildren(...rows);
       const resultLabel = over === 'draw' ? 'Draw' : `${over === 'won' ? 'You won' : 'You lost'} · playing ${me === 'w' ? 'White' : 'Black'}`;
-      const sideSummary = side => { const stats = analysisReview[side === 'w' ? 'white' : 'black']; return `${side === 'w' ? 'White' : 'Black'}: ${stats.accuracy == null ? '—' : `${stats.accuracy.toFixed(1)}% accuracy`} · ${stats.acpl == null ? '—' : `${stats.acpl.toFixed(0)} avg CPL`} · ${Object.entries(stats.counts).filter(([,n]) => n).map(([name,n]) => `${n} ${name}`).join(', ') || 'no moves'}`; };
-      summary.hidden = false;
+      const gradeLabels={brilliant:'Brilliant',great:'Great',best:'Best',excellent:'Excellent',good:'Good',book:'Book',inaccuracy:'Inaccuracy',mistake:'Mistake',miss:'Miss',blunder:'Blunder'};
+      const sideCard=side=>{
+        const stats=analysisReview[side==='w'?'white':'black'];
+        const gradeChips=Object.entries(stats.counts).filter(([,n])=>n>0).map(([grade,n])=>el('span',{className:`analysis-stat-chip ${grade}`,textContent:`${n} ${gradeLabels[grade]||grade}`}));
+        return el('div',{className:'analysis-side-stats'},
+          el('b',{textContent:`${side==='w'?'White':'Black'} · ${stats.accuracy==null?'—':stats.accuracy.toFixed(1)+'%'} accuracy`}),
+          el('span',{textContent:`${stats.acpl==null?'—':stats.acpl.toFixed(0)+' average centipawn loss'}`}),
+          el('div',{className:'analysis-stat-chips'},...(gradeChips.length?gradeChips:[el('span',{className:'analysis-stat-chip',textContent:'No moves'})])));
+      };
+      summary.hidden=false;
       summary.replaceChildren(
-        el('b', { textContent: `${resultLabel} · ${review.moves.length} half-moves` }),
-        el('span', { textContent: analysisReview.opening ? `Opening: ${analysisReview.opening.eco} · ${analysisReview.opening.name}` : 'Opening: not identified' }),
-        el('span', { textContent: sideSummary('w') }),
-        el('span', { textContent: sideSummary('b') }),
-        el('small', { textContent: 'Accuracy is an estimate based on engine win-chance changes, not Chess.com’s proprietary rating.' }));
-      status.textContent = `Analysis complete at depth ${Math.max(...evaluations.map(e => e.depth || 0))}. Choose a move, use the arrows, or tap the graph to review it on the board.`;
-      renderAnalysisGraph(); selectAnalysisPly(review.positions.length - 1);
+        el('b',{textContent:`${resultLabel} · ${review.moves.length} half-moves · depth ${Math.max(...evaluations.map(e=>e.depth||0))}`}),
+        el('span',{textContent:analysisReview.opening?`Opening: ${analysisReview.opening.eco} · ${analysisReview.opening.name}`:'Opening not identified'}),
+        el('div',{className:'analysis-side-grid'},sideCard('w'),sideCard('b')),
+        el('small',{textContent:'Move grades and accuracy are estimated from Stockfish evaluations at the selected depth.'}));
+      renderAnalysisGraph();renderAnalysisKeyMoments();selectAnalysisPly(0);startAnalysisPlayback(true);
+      status.textContent='Review complete. Playing through the game; choose a key moment or any move to inspect it.';
     } catch (e) {
       if(runId===analysisRun){console.error('GhostMate analysis failed', e);status.textContent = `Analysis stopped: ${e.message}`;}
     } finally { if(runId===analysisRun){button.disabled=false;analysisTask=null;} }
@@ -638,10 +679,14 @@ async function help(full) {
 }
 $('#hint').onclick = () => help(false);
 $('#show').onclick = () => help(true);
-$('#analyse').onclick = () => { $('#analysis-panel').hidden = false; document.body.classList.add('analysis-open'); if (matchMedia('(max-width: 700px)').matches) $('#play').classList.add('analysis-review-mobile'); analysisPosition = -1; analysisReview = null; analysisEvaluations = null; $('#evalbar').hidden = true; $('#analysis-graph').replaceChildren(); render(); analyseGame(); };
-$('#close-analysis').onclick = () => { cancelAnalysis();$('#analysis-panel').hidden = true; document.body.classList.remove('analysis-open'); $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize'))); analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; render(); };
+$('#analyse').onclick = () => { stopAnalysisPlayback(); $('#analysis-panel').hidden = false; document.body.classList.add('analysis-open'); if (matchMedia('(max-width: 700px)').matches) $('#play').classList.add('analysis-review-mobile'); analysisPosition = -1; analysisReview = null; analysisEvaluations = null; $('#evalbar').hidden = true; $('#analysis-graph').replaceChildren(); render(); analyseGame(); };
+$('#close-analysis').onclick = () => { stopAnalysisPlayback(); cancelAnalysis();$('#analysis-panel').hidden = true; document.body.classList.remove('analysis-open'); $('#play').classList.remove('analysis-review-mobile'); requestAnimationFrame(() => dispatchEvent(new Event('resize'))); analysisPosition = -1; reviewPositions = null; reviewMoves = null; analysisEvaluations = null; analysisReview = null; spotArrow = null; $('#evalbar').hidden = true; render(); };
+$('#analysis-start').onclick=()=>selectAnalysisPly(0);
 $('#analysis-prev').onclick = () => selectAnalysisPly(analysisPosition - 1);
+$('#analysis-play').onclick=()=>analysisPlaybackTimer?stopAnalysisPlayback():startAnalysisPlayback();
+$('#analysis-speed').onchange=e=>{analysisPlaybackMs=Number(e.target.value)||850;if(analysisPlaybackTimer)startAnalysisPlayback(false);};
 $('#analysis-next').onclick = () => selectAnalysisPly(analysisPosition + 1);
+$('#analysis-end').onclick=()=>selectAnalysisPly(reviewPositions?.length-1||0);
 $('#analysis-moves').onclick = e => { const row = e.target.closest('[data-position]'); if (row) selectAnalysisPly(+row.dataset.position); };
 $('#analysis-moves').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const row = e.target.closest('[data-position]'); if (row) { e.preventDefault(); selectAnalysisPly(+row.dataset.position); } } };
 $('#analysis-graph').onclick = e => { if (!reviewPositions) return; const rect = e.currentTarget.getBoundingClientRect(); selectAnalysisPly(Math.round((e.clientX - rect.left) / rect.width * (reviewPositions.length - 1))); };

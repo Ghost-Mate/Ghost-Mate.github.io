@@ -12,10 +12,10 @@ GhostMate is an independent chess site for turning a player's public games into 
 - Create an opponent from public Chess.com or Lichess games.
 - See the player's profile image when the platform provides one.
 - Play a local match against the opponent's learned opening and move tendencies.
-- Review completed games on the board, move by move, with engine evaluations, best lines, move grades, approximate accuracy, an evaluation graph, and a control to show the engine’s best move before each played move.
+- Review completed games with Stockfish move grades, best lines, centipawn loss, evaluation graph, per-side accuracy and grade counts, key-moment cards, and automatic move-by-move board replay with speed controls.
 - Get engine-grounded coaching reactions during play and move review. Drag Lil Ghost around the screen, click for Dance or Remove, and hear position-aware comments based on real move evaluations.
 - Try **Guess your Elo** with 10 or 15 tactical puzzles. The result is a rough puzzle-skill estimate with a range, not a prediction of a Chess.com or Lichess game rating.
-- Draw and toggle colored arrows on desktop by right-click dragging across the board. Shift, Ctrl, and Alt select red, blue, and gold. Both chessboards support pointer, touch, and keyboard controls in a responsive dark interface.
+- Draw and toggle colored arrows on desktop by right-click dragging across the board. The board keeps its original appearance. Shift, Ctrl, and Alt select red, blue, and gold.
 - Keep saved GhostMates, preferences, and recent puzzle history in this browser.
 
 ## Privacy and external services
