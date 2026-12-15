@@ -20,7 +20,7 @@
     <div class="eyebrow"><span class="eyebrow-line"></span> YOUR DATA</div>
     <h1>Privacy at GhostMate<span class="heading-period">.</span></h1>
     <p class="privacy-updated">Last updated <time datetime="2026-12-15">15 December 2026</time></p>
-    <p>GhostMate is a static chess website. It has no GhostMate password service or analytics service. Optional platform linking only verifies a Chess.com or Lichess username in this browser. Live multiplayer can use the site's configured Supabase project.</p>
+    <p>GhostMate is a static chess website. It has no GhostMate password service or analytics service. Optional platform linking only verifies a Chess.com or Lichess username in this browser. Live multiplayer uses the GhostMate Cloudflare Worker when it is configured.</p>
     <h2>Information stored in your browser</h2>
     <p>GhostMate stores linked platform usernames, saved opponent profiles and match records in your browser. It also remembers preferences such as sound and theme, recently used puzzles, and local cooldown timestamps used to reduce repeated requests. Stockfish position evaluations may be cached in browser storage to avoid repeating work. This information is not sent to a GhostMate server. You can remove it by disconnecting an account or clearing this site’s data in your browser settings.</p>
     <h2>Chess platforms and profile images</h2>
@@ -28,7 +28,7 @@
     <h2>Game links</h2>
     <p>A shared game link contains the game’s move list and replay details in its URL. Anyone with the link can view and analyse that game. The link is unlisted and is not stored in a GhostMate database.</p>
     <h2>Engine and fonts</h2>
-    <p>Chess analysis runs in your browser using the included Stockfish engine. If live rooms are configured, room moves and public-room listings pass through Supabase Realtime and its database. Invite-only rooms are unlisted, but anyone holding the invite link can join; room messages are transient. Public room listings expire after one hour. The site loads typefaces from Google Fonts; your browser contacts Google Fonts to retrieve them.</p>
+    <p>Chess analysis runs in your browser using the included Stockfish engine. If live rooms are configured, room moves and public-room listings pass through a Cloudflare Worker and Durable Objects. The service processes display names, room IDs, connection metadata, and chess moves while rooms are active. Invite-only rooms are unlisted, but anyone holding an invite link can join. Public room listings expire after one hour, and rooms close after their one-hour lifetime. The Worker applies approximate source-IP rate limits to room creation, connections, and lobby refreshes. The site loads typefaces from Google Fonts; your browser contacts Google Fonts to retrieve them.</p>
     <h2>Advertising</h2>
     <p>The page currently contains labeled spaces reserved for possible ads. No AdSense script or advertising cookie is loaded by GhostMate at this time. If advertising is enabled later, this notice and the site’s consent controls will need to be updated to describe the services and choices actually in use.</p>
     <h2>Traffic and abuse controls</h2>
