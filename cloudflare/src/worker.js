@@ -1,6 +1,6 @@
 const SITE_ORIGINS = new Set(['https://ghost-mate.github.io', 'https://ghostmate.github.io', 'http://localhost:8788', 'http://127.0.0.1:8788']);
 const allowedOrigin = origin => SITE_ORIGINS.has(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-const MAX_NAME = 24, ROOM_TTL = 60 * 60 * 1000;
+const MAX_NAME = 24, ROOM_TTL = 2 * 60 * 1000;
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 const validId = id => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 const cleanName = name => String(name || 'Guest').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, MAX_NAME) || 'Guest';
@@ -123,6 +123,7 @@ export class RoomHub {
         const payload = { hostName: host.deserializeAttachment()?.name || 'Host', guestName: guest.deserializeAttachment()?.name || 'Guest' };
         this.send(host, 'game-start', payload); this.send(guest, 'game-start', payload);
         await lobbyStub(this.env).fetch(`https://lobby/rooms/${attachment.roomId}`, { method: 'DELETE' }).catch(() => {});
+        await this.state.storage.deleteAlarm();
       } else this.send(socket, 'room-waiting', { role: attachment.role });
       return;
     }
@@ -142,4 +143,3 @@ export class RoomHub {
   send(socket, event, payload) { try { socket.send(JSON.stringify({ event, payload })); } catch {} }
   broadcast(sender, event, payload) { for (const socket of this.state.getWebSockets()) if (socket !== sender && socket.readyState === WebSocket.OPEN) this.send(socket, event, payload); }
 }
-

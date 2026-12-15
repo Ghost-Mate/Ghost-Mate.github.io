@@ -250,8 +250,18 @@ function showLibrary() {
   $('#library').replaceChildren(...(cards.length ? cards : [el('div',{className:'empty-state'},el('span',{className:'empty-state-mark','aria-hidden':'true',textContent:'♟'}),el('h3',{textContent:'Your collection starts here.'}),el('p',{textContent:'Enter a public Chess.com or Lichess username above. GhostMate learns from their recent standard games and keeps the profile in this browser.'}),el('small',{textContent:'No account or private game access required.'}))]));
 }
 async function summon(site, user) {
-  const button = $('#form button'), idleLabel = button.textContent, player = String(user || '').trim();
-  if (!player) { $('#status').textContent = 'Enter a public player username to create a GhostMate.'; $('#user').focus(); return; }
+  const button = $('#form button'), idleLabel = button.textContent;
+  let player = String(user || '').trim().replace(/^@/, '');
+  const profileMatch = site === 'chesscom'
+    ? player.match(/(?:https?:\/\/)?(?:www\.)?chess\.com\/(?:[a-z]{2}\/)?member\/([A-Za-z0-9_-]+)/i)
+    : player.match(/(?:https?:\/\/)?(?:www\.)?lichess\.org\/(?:@\/)?([A-Za-z0-9_-]+)/i);
+  if (profileMatch) player = profileMatch[1];
+  if (!player) { $('#status').textContent = 'Enter a public player username or profile link to create a GhostMate.'; $('#user').focus(); return; }
+  if (!/^[A-Za-z0-9_-]{2,30}$/.test(player)) {
+    $('#status').textContent = 'That does not look like a username. Paste the player’s public profile link or enter the name after @.';
+    $('#user').focus(); return;
+  }
+  $('#user').value = player;
   setLoading(button, 'Checking public games…', true);
   $('#status').textContent = `Looking up ${player}’s public games. Account linking is optional.`;
   try {
@@ -262,7 +272,10 @@ async function summon(site, user) {
     g.record = library[g.id]?.record || g.record;
     library[g.id] = g; await save(); $('#status').textContent = filterAccount?`${g.name}'s GhostMate learned from ${g.games} public games against your account.`:`${g.name}'s GhostMate is ready!`; sound('summon'); setupLilGhost();
     showLibrary();
-  } catch (e) { $('#status').textContent = e.message || 'Could not create this GhostMate. Check the username and try again.'; }
+  } catch (e) {
+    console.error('GhostMate creation failed', e);
+    $('#status').textContent = `${e.message || 'Could not create this GhostMate.'} Check that the selected site matches the profile link and that the profile has public standard games.`;
+  }
   finally { setLoading(button, idleLabel, false); }
 }
 
@@ -846,11 +859,11 @@ function showWaitingOnlineBoard(role,roomId,name) {
 async function setupOnlineRooms() {
   const params=new URLSearchParams(location.search),roomId=params.get('room'),hostId=params.get('host'),role=hostId?'host':roomId?'guest':'';
   if(!role)return;
-  if(!onlineConfigured()){$('#status').textContent='Live matchmaking is being connected. The game server is not active yet.';return;}
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(hostId||roomId)){$('#status').textContent='That game link is invalid.';return;}
-  const id=hostId||roomId,name=getOnlineDefaultName();
+  const id=hostId||roomId||'invalid',name=getOnlineDefaultName();
   showWaitingOnlineBoard(role,id,name);
   $('#online-invite-share').hidden=role!=='host';$('#online-retry-connection').hidden=true;
+  if(!onlineConfigured()){$('#bubble').textContent='The live game server is not connected.';$('#advice').textContent='The board is ready, but the live game server is not active yet. Return to the lobby and try again later.';return;}
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)){$('#bubble').textContent='This game link is invalid.';$('#advice').textContent='That invite link is incomplete or invalid. Return to the lobby and create a new room.';return;}
   try{
     const connection=await openOnlineRoom(id,role,name,onlineRoomHandlers(role));onlineRoom={...onlineRoom,...connection,role};
     if(pendingOnlineStart){const start=pendingOnlineStart;role==='host'?startHostOnlineGame(start):startGuestOnlineGame(start);}
@@ -910,4 +923,3 @@ setupAccountActions();
 setupOnlineRooms();
 await restoreAccountCallback();
 openSharedGameFromUrl();
-
