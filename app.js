@@ -7,7 +7,7 @@ import { replaySans, classifyReview } from './lib/analysis.js';
 import { puzzles } from './lib/puzzles.js';
 import { estimatePuzzleSkill, updatePuzzleSkill } from './lib/elo.js';
 import { buildGhost, bookMove, ghostDepth, pickLine, weakSpots } from './ghost.js';
-import { beginLichessLogin, completeLichessLogin, getLinkedAccount, saveLinkedAccount, unlinkAccount, verifyChessComLocation } from './lib/accounts.js';
+import { beginLichessLogin, completeLichessLogin, getLinkedAccount, getPublicAccountProfile, saveLinkedAccount, unlinkAccount, verifyChessComLocation } from './lib/accounts.js';
 import { createOnlineRoom, finishOnlineRoom, joinOnlineRoom, listPublicRooms, markOnlineRoomPlaying, supabaseConfigured } from './lib/online.js';
 
 const $ = s => document.querySelector(s);
@@ -16,7 +16,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const any = a => a[Math.random() * a.length | 0];
 let library = {}, ghost, hist, sans, me = 'w', selected = -1, over = '', best = null, round = 0, engine, queue = Promise.resolve(), muted = localStorage.getItem('ghostmate-muted') === 'true', audio, spotArrow = null, lastPlayerMove = '', analysisTask = null, analysisRun = 0, analysisPosition = -1, reviewPositions = null, reviewMoves = null, analysisEvaluations = null, analysisReview = null; let analysisPlaybackTimer=null, analysisPlaybackMs=850;
 let gameArrows = [], arrowDrag = null;
-let linkedAccount=getLinkedAccount(), sharedReplay=false, pendingChessProof=null, onlineRoom=null, pendingOnlineStart=null;
+let linkedAccount=getLinkedAccount(), sharedReplay=false, pendingChessProof=null, onlineRoom=null, pendingOnlineStart=null, accountProfile=null, accountProfileKey='', accountProfileRun=0;
 let eloPuzzles = [], eloPuzzleCount = 10, eloIndex = 0, eloScore = 0, eloEligible = 0, eloRatedRatings = [], eloPuzzle = null, eloSkillEstimate = 1400, eloPosition = null, eloSelected = -1, eloResolved = false, eloUsedHint = false, eloUserSide = 'w', eloSolutionIndex = 1, eloLastMove = null, eloReplyPending = false, eloBestArrow = null, eloPointerDrag = null, eloIgnoreClickUntil = 0, gamePointerDrag = null, gameIgnoreClickUntil = 0, gameFocusSquare = -1, eloFocusSquare = -1;
 const pos = () => analysisPosition >= 0 && reviewPositions ? reviewPositions[analysisPosition] : hist[hist.length - 1].pos;
 
@@ -252,6 +252,7 @@ function showLibrary() {
 async function summon(site, user) {
   const button = $('#form button'); button.disabled = true;
   try {
+    const quota=useLocalRateLimit(`summon-${site}`,{limit:8,windowMs:15*60*1000,cooldownMs:5000});if(!quota.ok)throw new Error(`Please wait ${quota.seconds} seconds before creating another GhostMate.`);
     const filterAccount=$('#head-to-head-only').checked?linkedAccount:null;
     if(filterAccount&&filterAccount.site!==site)throw new Error(`Your linked ${filterAccount.site==='lichess'?'Lichess':'Chess.com'} account must match the selected platform.`);
     const g = await buildGhost(site, user, t => { $('#status').textContent = t; },300,filterAccount?.username||null);
@@ -746,11 +747,53 @@ $('#share').onclick = async () => {
 };
 
 function renderLinkedAccount(message='') {
-  const status=$('#account-status'),disconnect=$('#account-disconnect'),headToHead=$('#head-to-head-only');
-  if(linkedAccount){status.textContent=message||`Linked ${linkedAccount.site==='lichess'?'Lichess':'Chess.com'} account: @${linkedAccount.username}`;disconnect.hidden=false;}
-  else{status.textContent=message||'No account linked.';disconnect.hidden=true;headToHead.checked=false;}
+  const status=$('#account-status'),disconnect=$('#account-disconnect'),headToHead=$('#head-to-head-only'),profileBox=$('#account-profile');
+  $('#account-summary-title').textContent=linkedAccount?'Your chess profile':'Link your chess account';
+  $('#account-summary-subtitle').textContent=linkedAccount?`@${linkedAccount.username} · public ratings and game stats`:'See public profile details and use your head-to-head games';
+  if(linkedAccount){status.textContent=message||`Linked ${linkedAccount.site==='lichess'?'Lichess':'Chess.com'} account: @${linkedAccount.username}`;disconnect.hidden=false;profileBox.hidden=false;loadLinkedProfile();}
+  else{status.textContent=message||'No account linked.';disconnect.hidden=true;profileBox.hidden=true;accountProfile=null;accountProfileKey='';accountProfileRun++;headToHead.checked=false;}
   headToHead.disabled=!linkedAccount||linkedAccount.site!==$('#site').value;
   if(linkedAccount&&linkedAccount.site!==$('#site').value)headToHead.checked=false;
+}
+const localRateFallback=new Map();
+function useLocalRateLimit(key,{limit=6,windowMs=60*60*1000,cooldownMs=10000}={}) {
+  const now=Date.now(),storageKey=`ghostmate-limit-${key}`;let hits=[];
+  try{hits=JSON.parse(localStorage.getItem(storageKey)||'[]').filter(t=>Number.isFinite(t)&&now-t<windowMs);}catch{hits=(localRateFallback.get(storageKey)||[]).filter(t=>now-t<windowMs);}
+  const last=hits.at(-1),wait=Math.max(last?cooldownMs-(now-last):0,hits.length>=limit?windowMs-(now-hits[0]):0);
+  if(wait>0)return{ok:false,seconds:Math.max(1,Math.ceil(wait/1000))};
+  hits.push(now);localRateFallback.set(storageKey,hits);try{localStorage.setItem(storageKey,JSON.stringify(hits));}catch{}return{ok:true,seconds:0};
+}
+function setLoading(button,label,loading) {
+  if(loading){button.dataset.idleLabel||=button.textContent;button.textContent=label;button.disabled=true;button.classList.add('is-loading');button.setAttribute('aria-busy','true');}
+  else{button.textContent=button.dataset.idleLabel||label;button.disabled=false;button.classList.remove('is-loading');button.removeAttribute('aria-busy');delete button.dataset.idleLabel;}
+}
+async function copyChessComCode() {
+  const code=pendingChessProof?.code||JSON.parse(sessionStorage.getItem('ghostmate-chesscom-proof')||'null')?.code;if(!code)return;
+  try{await navigator.clipboard.writeText(code);$('#chesscom-copy-hint').textContent='Copied! Click again to copy';renderLinkedAccount(`Code ${code} copied. Paste it into your Chess.com Location field.`);}
+  catch{const input=el('textarea',{value:code,readonly:true,style:'position:fixed;opacity:0'});document.body.append(input);input.select();const copied=document.execCommand('copy');input.remove();$('#chesscom-copy-hint').textContent=copied?'Copied! Click again to copy':'Select and copy the code';renderLinkedAccount(copied?`Code ${code} copied. Paste it into your Chess.com Location field.`:'Tap and hold the code to copy it.');}
+}
+function renderProfileData(data) {
+  const content=$('#account-profile-content'),loading=$('#account-profile-loading');
+  loading.hidden=true;content.hidden=false;
+  const avatar=$('#account-profile-avatar');avatar.replaceChildren();avatar.textContent=(data.name||data.username||'?').trim().slice(0,1).toUpperCase();
+  if(data.avatar){const image=el('img',{src:data.avatar,alt:`${data.username} profile picture`,loading:'lazy',referrerPolicy:'no-referrer'});image.onerror=()=>{image.remove();avatar.textContent=(data.name||data.username||'?').trim().slice(0,1).toUpperCase();};avatar.replaceChildren(image);}
+  $('#account-profile-name').textContent=data.name||data.username;$('#account-profile-handle').textContent=`${data.site==='lichess'?'Lichess':'Chess.com'} · @${data.username}`;
+  const link=$('#account-profile-link');link.href=data.url;link.textContent=`View ${data.site==='lichess'?'Lichess':'Chess.com'} profile ↗`;
+  const bio=$('#account-profile-bio');bio.hidden=!data.bio&&!data.location;bio.textContent=[data.location,data.bio].filter(Boolean).join(' · ');
+  const ratings=$('#account-profile-ratings');ratings.replaceChildren(...(data.ratings||[]).map(r=>el('div',{className:'account-rating-card'},el('b',{textContent:Number(r.value).toLocaleString()}),el('small',{textContent:`${r.label} · ${Number(r.games||0).toLocaleString()} games`}))));
+  for(const [id,value] of [['account-games',data.games],['account-wins',data.wins],['account-draws',data.draws],['account-losses',data.losses]])$('#'+id).textContent=data.statsAvailable===false?'—':Number(value||0).toLocaleString();
+  const dates=[];if(data.joined)dates.push(`Member since ${new Date(data.joined).toLocaleDateString(undefined,{month:'short',year:'numeric'})}`);if(data.followers!=null)dates.push(`${Number(data.followers).toLocaleString()} followers`);
+  $('#account-profile-note').textContent=data.statsAvailable===false?'Profile linked. Ratings and statistics are temporarily unavailable from the platform.':dates.length?`${dates.join(' · ')} · Public information from ${data.site==='lichess'?'Lichess':'Chess.com'}.`:`Public ratings and game information from ${data.site==='lichess'?'Lichess':'Chess.com'}.`;
+}
+async function loadLinkedProfile() {
+  if(!linkedAccount)return;
+  const key=`${linkedAccount.site}:${linkedAccount.username.toLowerCase()}`;
+  if(accountProfileKey===key&&accountProfile){renderProfileData(accountProfile);return;}
+  if(accountProfileKey===key)return;
+  accountProfileKey=key;accountProfile=null;const run=++accountProfileRun;
+  $('#account-profile-content').hidden=true;$('#account-profile-loading').hidden=false;
+  try{const data=await getPublicAccountProfile(linkedAccount);if(run!==accountProfileRun)return;accountProfile=data;renderProfileData(data);}
+  catch(error){if(run!==accountProfileRun)return;const fallback={site:linkedAccount.site,username:linkedAccount.username,name:linkedAccount.username,url:linkedAccount.site==='lichess'?`https://lichess.org/@/${encodeURIComponent(linkedAccount.username)}`:`https://www.chess.com/member/${encodeURIComponent(linkedAccount.username)}`,ratings:[],statsAvailable:false};accountProfile=fallback;renderProfileData(fallback);$('#account-profile-note').textContent=`Profile linked. Public statistics could not load right now. ${error.message}`;}
 }
 function onlineRoomHandlers(role) {
   return {
@@ -791,6 +834,8 @@ function startHostOnlineGame(connection,hostName,isPublic) {
 }
 async function joinLiveRoom(roomId) {
   if(!supabaseConfigured())throw new Error('Live rooms are not connected yet. Add the Supabase project URL and publishable key, then run the room-table SQL in the project dashboard.');
+  if(onlineRoom)throw new Error('Finish the current online room before joining another one.');
+  const quota=useLocalRateLimit('room-join',{limit:10,windowMs:15*60*1000,cooldownMs:5000});if(!quota.ok)throw new Error(`Please wait ${quota.seconds} seconds before joining another room.`);
   $('#online-status').textContent='Connecting to the live room…';
   const displayName=$('#online-display-name').value.trim().slice(0,24)||'Guest';
   const connection=await joinOnlineRoom(roomId,displayName,onlineRoomHandlers('guest'));
@@ -800,6 +845,8 @@ async function joinLiveRoom(roomId) {
 }
 async function createLiveRoom(isPublic) {
   if(!supabaseConfigured())throw new Error('Live rooms are not connected yet. Add the Supabase project URL and publishable key, then run the room-table SQL in the project dashboard.');
+  if(onlineRoom)throw new Error('Finish the current online room before creating another one.');
+  const quota=useLocalRateLimit('room-create',{limit:5,windowMs:60*60*1000,cooldownMs:10000});if(!quota.ok)throw new Error(`Please wait ${quota.seconds} seconds before creating another room.`);
   $('#online-status').textContent='Creating a live room…';
   const hostName=$('#online-display-name').value.trim().slice(0,24)||'Guest';
   const connection=await createOnlineRoom(hostName,isPublic,onlineRoomHandlers('host'));
@@ -821,24 +868,31 @@ function setupOnlineRooms() {
 }
 function setupAccountActions() {
   const panel=$('#account-box'),proof=$('#chesscom-proof'),nameInput=$('#chesscom-account-name');
-  $('#lichess-login').onclick=async()=>{try{await beginLichessLogin();}catch(e){panel.open=true;renderLinkedAccount(e.message||'Could not start Lichess sign-in.');}};
-  $('#chesscom-start').onclick=()=>{
+  $('#lichess-login').onclick=async event=>{const button=event.currentTarget;setLoading(button,'Connecting to Lichess…',true);try{await beginLichessLogin();}catch(e){setLoading(button,'Continue with Lichess ↗',false);panel.open=true;renderLinkedAccount(e.message||'Could not start Lichess sign-in.');}};
+  $('#chesscom-code').onclick=copyChessComCode;
+  $('#chesscom-start').onclick=async event=>{
+    const button=event.currentTarget;
     const username=nameInput.value.trim();if(!/^[A-Za-z0-9_-]{2,30}$/.test(username)){renderLinkedAccount('Enter a valid Chess.com username.');return;}
+    const quota=useLocalRateLimit('chesscom-code',{limit:5,windowMs:60*60*1000,cooldownMs:15000});if(!quota.ok){renderLinkedAccount(`For security, wait ${quota.seconds} seconds before creating another code.`);return;}
+    setLoading(button,'Creating secure code…',true);
     const code='GM-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
     pendingChessProof={username,code,expiresAt:Date.now()+24*60*60*1000};sessionStorage.setItem('ghostmate-chesscom-proof',JSON.stringify(pendingChessProof));
-    $('#chesscom-code').textContent=code;const instructions=$('#chesscom-instructions');instructions.replaceChildren(document.createTextNode('Add this code to the Location field on your public Chess.com profile, save it, then return and verify. The public API may cache profile changes for up to 12 hours. '));
+    $('#chesscom-code-text').textContent=code;$('#chesscom-copy-hint').textContent='Tap code to copy';const instructions=$('#chesscom-instructions');instructions.replaceChildren(document.createTextNode('Step 1: Copy this code. Step 2: add it to the Location field on your public Chess.com profile and save. Step 3: return here and verify. Profile updates can take up to 12 hours to appear in the public API. '));
     const link=el('a',{href:`https://www.chess.com/member/${encodeURIComponent(username)}`,target:'_blank',rel:'noreferrer',textContent:'Open profile ↗'});instructions.append(link);proof.hidden=false;renderLinkedAccount(`Verification code ready for @${username}.`);
+    setLoading(button,'Create verification code',false);await copyChessComCode();
   };
   $('#chesscom-confirm').onclick=async()=>{
+    const button=$('#chesscom-confirm');let quota;
     try{
       pendingChessProof||=JSON.parse(sessionStorage.getItem('ghostmate-chesscom-proof')||'null');
       if(!pendingChessProof||pendingChessProof.expiresAt<Date.now())throw new Error('That verification code expired. Create a new code and try again.');
-      $('#chesscom-confirm').disabled=true;renderLinkedAccount('Checking the public Chess.com profile…');
+      quota=useLocalRateLimit(`chesscom-verify-${pendingChessProof.username.toLowerCase()}`,{limit:6,windowMs:60*60*1000,cooldownMs:10000});if(!quota.ok)throw new Error(`To prevent repeated checks, wait ${quota.seconds} seconds before trying again.`);
+      setLoading(button,'Checking Chess.com…',true);renderLinkedAccount('Checking your public Chess.com profile…');
       const result=await verifyChessComLocation(pendingChessProof.username,pendingChessProof.code);
       if(!result.verified)throw new Error('The code is not visible on the public profile yet. Check the Location field and save it; Chess.com profile data can take up to 12 hours to refresh.');
-      linkedAccount=result.account;pendingChessProof=null;sessionStorage.removeItem('ghostmate-chesscom-proof');proof.hidden=true;panel.open=false;renderLinkedAccount(`Verified Chess.com profile: @${linkedAccount.username}`);
+      linkedAccount=result.account;pendingChessProof=null;sessionStorage.removeItem('ghostmate-chesscom-proof');proof.hidden=true;panel.open=true;renderLinkedAccount(`Verified Chess.com profile: @${linkedAccount.username}`);
     }catch(e){renderLinkedAccount(e.message||'Could not verify that profile.');}
-    finally{$('#chesscom-confirm').disabled=false;}
+    finally{setLoading(button,'I added the code — verify my profile',false);}
   };
   $('#account-disconnect').onclick=()=>{unlinkAccount();linkedAccount=null;renderLinkedAccount('Account unlinked.');};
   $('#site').addEventListener('change',()=>renderLinkedAccount());
