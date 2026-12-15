@@ -1,0 +1,38 @@
+name = "ghostmate-matchmaking"
+main = "src/worker.js"
+compatibility_date = "2026-12-15"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "ROOM_HUB"
+class_name = "RoomHub"
+
+[[durable_objects.bindings]]
+name = "PUBLIC_LOBBY"
+class_name = "PublicLobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomHub", "PublicLobby"]
+
+[[ratelimits]]
+name = "CREATE_LIMIT"
+namespace_id = "748150"
+[ratelimits.simple]
+limit = 6
+period = 60
+
+[[ratelimits]]
+name = "CONNECT_LIMIT"
+namespace_id = "748151"
+[ratelimits.simple]
+limit = 18
+period = 10
+
+[[ratelimits]]
+name = "LOBBY_LIMIT"
+namespace_id = "748152"
+[ratelimits.simple]
+limit = 30
+period = 60
+
